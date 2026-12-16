@@ -1,0 +1,49 @@
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import type { ReactNode } from "react";
+import { CheckoutReturn } from "@/components/CheckoutReturn";
+import { CookieBanner } from "@/components/CookieBanner";
+import { Footer } from "@/components/Footer";
+import { Header } from "@/components/Header";
+import { AppProvider } from "@/context/app";
+import { site } from "@/lib/site";
+import "./globals.css";
+
+// Self-host: WOFF2 latin incluídos no repositório (o build não depende de rede). Jakarta é variável (400–800).
+const sans = localFont({ src: "../fonts/PlusJakartaSans-latin.woff2", weight: "400 800", style: "normal", variable: "--font-sans", display: "swap" });
+const serif = localFont({ src: "../fonts/InstrumentSerif-Italic-latin.woff2", weight: "400", style: "italic", variable: "--font-serif", display: "swap" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
+  title: { default: "MotionMe — a sua foto, em movimento", template: "%s · MotionMe" },
+  description: "Escolha uma trend, envie uma foto e receba um vídeo gerado por IA. Pague em euros, com MB WAY, cartão ou Multibanco.",
+  robots: { index: true, follow: true },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0C0B10",
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="pt-PT" className={`${sans.variable} ${serif.variable}`}>
+      <body>
+        <a className="skip" href="#conteudo">
+          Saltar para o conteúdo
+        </a>
+        <AppProvider>
+          <Header />
+          <CheckoutReturn />
+          <main id="conteudo" tabIndex={-1}>
+            {children}
+          </main>
+          <Footer />
+          <CookieBanner />
+        </AppProvider>
+      </body>
+    </html>
+  );
+}

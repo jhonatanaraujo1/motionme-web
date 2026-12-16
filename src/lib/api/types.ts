@@ -1,0 +1,108 @@
+/** Tipos espelham os DTOs do backend (Dtos.kt, JobView, CoinPackage, PaymentView, TemplateView, LedgerEntry). */
+export interface TemplateView {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  badge: "NOVO" | "TOP" | "EM_ALTA" | null;
+  previewUrl: string;
+  durationSeconds: number;
+  /** true = esta trend oferece "No vídeo do trend" (troca de pessoa). */
+  supportsSwap?: boolean;
+}
+
+export interface CoinPackage {
+  code: string;
+  name: string;
+  coins: number;
+  priceCents: number;
+  currency: string;
+}
+
+export interface PriceLine {
+  jobType: string;
+  coins: number;
+}
+
+export type JobStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED";
+export type JobType = "MOTION_TRANSFER" | "MOTION_TRANSFER_SCRIPT" | "PERSON_SWAP" | "MOTION_TRANSFER_STD";
+
+export interface JobView {
+  id: string;
+  type: JobType;
+  status: JobStatus;
+  photoAssetId: string;
+  templateId: string | null;
+  coinsCharged: number;
+  resultUrl: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  expired: boolean;
+}
+
+export interface AssetView {
+  id: string;
+  kind: "PHOTO" | "REFERENCE_VIDEO";
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface Profile {
+  email: string;
+  fullName: string | null;
+  phone: string | null;
+  nif: string | null;
+  marketingOptIn: boolean;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
+export interface ConsentStatus {
+  version: string;
+  text: string;
+  accepted: boolean;
+}
+
+export type LedgerKind = "PURCHASE" | "DEBIT" | "REFUND" | "ADJUSTMENT";
+
+export interface LedgerEntry {
+  id: string;
+  kind: LedgerKind;
+  amount: number;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+export interface PaymentView {
+  id: string;
+  packageName: string;
+  coins: number;
+  amountCents: number;
+  currency: string;
+  status: string;
+  createdAt: string;
+  paidAt: string | null;
+  withdrawalWaiverAt: string | null;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  fullName: string;
+  phone: string | null;
+  nif: string | null;
+  acceptTerms: true;
+  adultDeclared: true;
+  marketingOptIn: boolean;
+}
+
+/** Ficheiros prontos a publicar (GET /generations/{id}/export). ready=false enquanto o servidor os gera. */
+export interface ExportView {
+  ready: boolean;
+  /** 1080x1920 (9:16): Reels, TikTok, Facebook e Shorts. */
+  masterUrl: string | null;
+  /** 1080x1350 (4:5): feed. */
+  feedUrl: string | null;
+  coverUrls: string[];
+}

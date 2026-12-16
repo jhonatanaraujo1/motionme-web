@@ -1,0 +1,99 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AccountMenu } from "@/components/AccountMenu";
+import { useApp } from "@/context/app";
+import { coinsLabel } from "@/lib/format";
+
+const icons = {
+  home: <path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" />,
+  videos: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="M10 9l5 3-5 3z" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c1-4 4-6 8-6s7 2 8 6" />
+    </>
+  ),
+};
+
+function Icon({ d }: { d: keyof typeof icons }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      {icons[d]}
+    </svg>
+  );
+}
+
+export function Header() {
+  const { status, balance, pendingPayment, openPurchase, openLogin } = useApp();
+  const path = usePathname();
+  const curVal = (href: string) => (href === "/" ? (path === "/" || path.startsWith("/t/") ? "page" : undefined) : path.startsWith(href) ? "page" : undefined);
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="wrap bar">
+          <Link className="logo" href="/" aria-label="MotionMe, página inicial">
+            <i aria-hidden="true" />
+            MotionMe
+          </Link>
+          <nav className="top" aria-label="Principal">
+            <Link href="/" aria-current={curVal("/")}>
+              Trends
+            </Link>
+            <Link href="/videos" aria-current={curVal("/videos")}>
+              Vídeos
+            </Link>
+            {status === "authed" && (
+              <Link href="/conta" aria-current={curVal("/conta")}>
+                Conta
+              </Link>
+            )}
+          </nav>
+          <span className="sp" />
+          {status === "authed" ? (
+          <>
+            <button type="button" className={`pill${pendingPayment ? " pending" : ""}`} onClick={() => openPurchase()} aria-label={`Saldo: ${balance === null ? "a carregar" : coinsLabel(balance)}. Comprar moedas`}>
+              <span className="dot" aria-hidden="true" />
+              {balance === null ? "…" : coinsLabel(balance)}
+              {pendingPayment && <span className="small tert hide-m">a aguardar pagamento</span>}
+            </button>
+            <AccountMenu />
+          </>
+          ) : status === "anon" ? (
+            <button type="button" className="btn sec sm" onClick={openLogin}>
+              Entrar
+            </button>
+          ) : null}
+        </div>
+      </header>
+      <nav className="tabbar" aria-label="Principal (telemóvel)">
+        <Link href="/" aria-current={curVal("/")}>
+          <Icon d="home" />
+          Trends
+        </Link>
+        <Link href="/videos" aria-current={curVal("/videos")}>
+          <Icon d="videos" />
+          Vídeos
+        </Link>
+        {status === "authed" ? (
+          <Link href="/conta" aria-current={curVal("/conta")}>
+            <Icon d="user" />
+            Conta
+          </Link>
+        ) : (
+          <button type="button" onClick={openLogin}>
+            <Icon d="user" />
+            Entrar
+          </button>
+        )}
+      </nav>
+    </>
+  );
+}

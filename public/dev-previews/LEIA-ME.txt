@@ -1,0 +1,2 @@
+SO PARA DESENVOLVIMENTO LOCAL. Videos de terceiros sem licenca (ver arsenal/manifest.json).
+NUNCA publicar: esta pasta esta no .vercelignore. Em producao as previews vem de URLs https proprios, com direitos comprovados.

@@ -1,0 +1,395 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { use, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Alert } from "@/components/Fields";
+import { PreviewVideo } from "@/components/PreviewVideo";
+import { LinesSkeleton } from "@/components/Skeletons";
+import { useApp } from "@/context/app";
+import { createGeneration, getCoinPackages, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
+import { ApiError, messageFor } from "@/lib/errors";
+import { categoryLabel } from "@/lib/categories";
+import { coinsLabel, formatEur } from "@/lib/format";
+import { entryPack, perVideoCents } from "@/lib/pricing";
+import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
+import { readSession, REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
+import { useResource } from "@/lib/use-resource";
+
+type Phase = "idle" | "uploading" | "creating";
+const MODE_KEY = "mm_mode_";
+
+export default function TrendPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
+  const router = useRouter();
+  const app = useApp();
+  const { status, balance } = app;
+
+  const templates = useResource((s) => getTemplates(s), []);
+  const pricing = useResource(() => getPricing(), []);
+  const packs = useResource(() => getCoinPackages(), []);
+  const tpl = templates.data?.find((t) => t.slug === slug) ?? null;
+
+  const [photo, setPhoto] = useState<(PreparedPhoto & { url: string }) | null>(null);
+  const [reuseAssetId, setReuseAssetId] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const [scenery, setScenery] = useState("");
+  const [script, setScript] = useState("");
+  // "photo" = a dança entra na minha foto (cenário da foto). "video" = eu entro no vídeo do trend (cenário do vídeo).
+  const [mode, setMode] = useState<"photo" | "video">("photo");
+  // "max" = Kling Pro 1080p; "normal" = Std 720p, mais barato. O roteiro so existe em qualidade maxima.
+  const [quality, setQuality] = useState<"max" | "normal">("max");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const uploaded = useRef<{ blob: Blob; assetId: string; key: string } | null>(null);
+
+  // O modo escolhido sobrevive ao login e à ida ao Stripe: voltar com o modo trocado em silêncio mudaria preço e resultado.
+  function pickMode(m: "photo" | "video") {
+    setMode(m);
+    writeSession(MODE_KEY + slug, m);
+  }
+
+  function adopt(p: PreparedPhoto) {
+    setPhoto({ ...p, url: URL.createObjectURL(p.blob) });
+    setReuseAssetId(null);
+  }
+
+  // Foto guardada antes de ir ao Stripe, ou foto reutilizada de um vídeo anterior ("Refazer").
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      if (live && readSession(MODE_KEY + slug) === "video") setMode("video");
+      const reuse = readSession(REUSE_PHOTO_KEY);
+      if (reuse) {
+        writeSession(REUSE_PHOTO_KEY, null);
+        if (live) setReuseAssetId(reuse);
+        return;
+      }
+      const draft = await loadDraft(slug);
+      if (draft && live) {
+        setPhoto({ blob: draft.blob, name: draft.name, url: URL.createObjectURL(draft.blob) });
+        setScenery(draft.scenery);
+        setScript(draft.script);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+
+  useEffect(() => () => {
+    if (photo) URL.revokeObjectURL(photo.url);
+  }, [photo]);
+
+  // Rascunho persistido (foto já reduzida + opções): sobrevive a recarregamentos, ao login e à ida ao Stripe.
+  useEffect(() => {
+    if (!photo) return;
+    const id = setTimeout(() => void saveDraft({ blob: photo.blob, name: photo.name, slug, scenery, script }), 400);
+    return () => clearTimeout(id);
+  }, [photo, scenery, script, slug]);
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setPhotoError(null);
+    setError(null);
+    try {
+      adopt(await preparePhoto(file));
+    } catch (e) {
+      setPhotoError(e instanceof PhotoError ? e.message : "Não conseguimos ler esta foto. Use JPEG ou PNG.");
+    }
+  }
+
+  function onDrop(e: DragEvent) {
+    e.preventDefault();
+    setOver(false);
+    void onFile(e.dataTransfer.files[0]);
+  }
+
+  const prices = useMemo(() => Object.fromEntries((pricing.data ?? []).map((l) => [l.jobType, l.coins])), [pricing.data]);
+  const swapOn = mode === "video" && tpl?.supportsSwap === true;
+  const jobType = swapOn ? "PERSON_SWAP" : script.trim() ? "MOTION_TRANSFER_SCRIPT" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
+  const withScenery = !swapOn && scenery.trim().length > 0;
+  const cost = costOf(prices, jobType, withScenery);
+  const hasPhoto = photo !== null || reuseAssetId !== null;
+  const busy = phase !== "idle";
+
+  async function savePhoto() {
+    if (photo) await saveDraft({ blob: photo.blob, name: photo.name, slug, scenery, script });
+  }
+
+  async function generate() {
+    if (!tpl || busy) return;
+    setError(null);
+    await savePhoto();
+    if (!(await app.requireAuth("Entre ou crie conta para gerar o seu vídeo. A foto e a trend ficam como estão."))) return;
+
+    // Dados frescos: o login acabou de acontecer e o saldo/preços podem ainda não estar carregados.
+    let fresh: Record<string, number> = {};
+    try {
+      const [bal, lines] = await Promise.all([app.refreshBalance(), getPricing()]);
+      fresh = Object.fromEntries(lines.map((l) => [l.jobType, l.coins]));
+      const need = costOf(fresh, jobType, withScenery);
+      if (need !== null && bal !== null && bal < need) {
+        app.openPurchase({ missing: need - bal, beforeRedirect: savePhoto });
+        return;
+      }
+    } catch (e) {
+      setError(messageFor(e, "generate"));
+      return;
+    }
+
+    if (!(await app.ensureConsent())) return;
+
+    try {
+      let assetId = reuseAssetId;
+      if (!assetId && photo) {
+        // "Na minha foto": o cenario da foto vira o do video, que e vertical 9:16 (Reels/TikTok). Na troca de pessoa a foto so da o rosto: nao se recorta.
+        const toSend = swapOn ? photo.blob : await cropToPortrait(photo.blob).catch(() => photo.blob);
+        const key = swapOn ? "swap" : "portrait";
+        if (uploaded.current?.blob === photo.blob && uploaded.current.key === key) {
+          assetId = uploaded.current.assetId;
+        } else {
+          setPhase("uploading");
+          const asset = await uploadPhoto(toSend, photo.name);
+          uploaded.current = { blob: photo.blob, assetId: asset.id, key };
+          assetId = asset.id;
+        }
+      }
+      if (!assetId) return;
+      setPhase("creating");
+      await createGeneration({
+        type: jobType,
+        photoAssetId: assetId,
+        templateId: tpl.id,
+        sceneryPrompt: swapOn ? undefined : scenery.trim() || undefined,
+        script: swapOn ? undefined : script.trim() || undefined,
+      });
+      void clearDraft();
+      void app.refreshBalance();
+      app.toast("Vídeo na fila. Veja o estado em Os meus vídeos.");
+      router.push("/videos");
+    } catch (e) {
+      setPhase("idle");
+      if (e instanceof ApiError && e.code === "INSUFFICIENT_COINS") {
+        const bal = await app.refreshBalance();
+        const need = costOf(fresh, jobType, withScenery) ?? 0;
+        app.openPurchase({ missing: bal !== null ? Math.max(need - bal, 0) : undefined, beforeRedirect: savePhoto });
+        return;
+      }
+      if (e instanceof ApiError && e.code === "CONSENT_REQUIRED") void app.ensureConsent();
+      setError(messageFor(e, "generate"));
+    }
+  }
+
+  const inFlight = useRef(false);
+  function onCta() {
+    if (!hasPhoto || busy || inFlight.current) return; // trava síncrona: o duplo clique não cria 2 jobs / 2 débitos
+    if (status === "authed" && cost !== null && balance !== null && balance < cost) {
+      app.openPurchase({ missing: cost - balance, beforeRedirect: savePhoto });
+      return;
+    }
+    inFlight.current = true;
+    void generate().finally(() => {
+      inFlight.current = false;
+    });
+  }
+
+  const entry = entryPack(packs.data);
+  const enough = status === "authed" && cost !== null && balance !== null && balance >= cost;
+  let label: string;
+  if (busy) label = phase === "uploading" ? "A enviar a foto…" : "A criar o vídeo…";
+  else if (enough && cost !== null) label = `Gerar vídeo · ${coinsLabel(cost)}`;
+  else if (cost !== null && entry) label = `Gerar vídeo · ≈ ${formatEur(perVideoCents(entry, cost))}`;
+  else label = "Gerar vídeo";
+
+  if (templates.loading) {
+    return (
+      <div className="wrap gen" aria-busy="true">
+        <FlowMarker />
+        <div className="skel card9" style={{ width: 90, margin: "0 auto" }} />
+        <LinesSkeleton lines={5} />
+      </div>
+    );
+  }
+  if (templates.error != null || !tpl) {
+    return (
+      <div className="narrow">
+        <FlowMarker />
+        <div className="empty">
+          <h3>{templates.error != null ? "Não conseguimos carregar esta trend" : "Esta trend já não está disponível"}</h3>
+          <p className="muted small">{templates.error != null ? messageFor(templates.error) : "Escolha outra na lista."}</p>
+          {templates.error != null ? (
+            <button type="button" className="btn sec" onClick={templates.reload}>
+              Tentar de novo
+            </button>
+          ) : (
+            <Link className="btn cta" href="/">
+              Ver trends
+            </Link>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrap">
+      <FlowMarker />
+      <div className="gen">
+        <div className="stage-col">
+          <div className="stage">
+            <PreviewVideo src={tpl.previewUrl} seed={tpl.slug} autoPlayAlways />
+            <span className="ai">IA</span>
+            <span className="big">{tpl.title}</span>
+          </div>
+          <div className="stage-info">
+            <h1>{tpl.title}</h1>
+            <p className="small muted">
+              {categoryLabel(tpl.category)} · {tpl.durationSeconds} s · Gerado por IA
+              <br />
+              <Link href="/" className="link-btn">
+                Trocar de trend
+              </Link>
+            </p>
+            <p className="note">Esta é a pré-visualização original do trend. O seu vídeo será diferente: com a sua cara e o resultado do modo escolhido.</p>
+          </div>
+        </div>
+
+        <div className="steps">
+          {tpl.supportsSwap === true && (
+            <section aria-labelledby="passo-modo">
+              <h3 id="passo-modo">Como quer o vídeo?</h3>
+              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo">
+                <button type="button" role="radio" aria-checked={mode === "photo"} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
+                  <strong>Na minha foto</strong>
+                  <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
+                  <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.{prices.MOTION_TRANSFER_STD != null ? ` · desde ${coinsLabel(prices.MOTION_TRANSFER_STD)}` : ""}</span>
+                </button>
+                <button type="button" role="radio" aria-checked={mode === "video"} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
+                  <strong>No vídeo do trend</strong>
+                  <span className="small">O seu rosto entra <b>no vídeo original</b>, no lugar de quem dança. O cenário e a coreografia ficam iguais.</span>
+                  <span className="small tert">Serve uma selfie de rosto de frente.{prices.PERSON_SWAP != null ? ` · ${coinsLabel(prices.PERSON_SWAP)}` : ""}</span>
+                </button>
+              </div>
+              <p className="note">A pré-visualização do trend é o vídeo original: é nele que o seu rosto entra no segundo modo.</p>
+            </section>
+          )}
+          {!swapOn && !script.trim() && prices.MOTION_TRANSFER_STD != null && prices.MOTION_TRANSFER != null && (
+            <section aria-labelledby="passo-qualidade">
+              <h3 id="passo-qualidade">Qualidade</h3>
+              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade">
+                {([
+                  ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER],
+                  ["normal", "Normal", "720p. Bom para experimentar uma trend.", prices.MOTION_TRANSFER_STD],
+                ] as const).map(([id, title, desc, coins]) => (
+                  <button key={id} type="button" role="radio" aria-checked={quality === id} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => setQuality(id)}>
+                    <strong>{title}</strong>
+                    <span className="small">{desc}</span>
+                    <span className="small tert">
+                      {coinsLabel(coins)}
+                      {entry ? ` · ≈ ${formatEur(perVideoCents(entry, coins))}` : ""}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <section aria-label="A sua foto">
+            {reuseAssetId && !photo ? (
+              <div className="alert info">
+                A usar a foto do vídeo anterior.{" "}
+                <button type="button" className="link-btn" onClick={() => setReuseAssetId(null)}>
+                  Escolher outra
+                </button>
+              </div>
+            ) : (
+              <label
+                className={`drop${over ? " over" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setOver(true);
+                }}
+                onDragLeave={() => setOver(false)}
+                onDrop={onDrop}
+              >
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="Escolher foto" />
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo.url} alt="Pré-visualização da foto escolhida" className={swapOn ? undefined : "portrait"} />
+                ) : (
+                  <span className="drop-empty">
+                    <span className="btn cta">Escolher foto</span>
+                    <span className="muted small">{swapOn ? "Toque para escolher uma foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara." : "Toque para escolher uma foto. Só uma pessoa, boa luz, sem nada a tapar o corpo."}</span>
+                  </span>
+                )}
+              </label>
+            )}
+            {photoError && (
+              <p className="err" role="alert">
+                {photoError}
+              </p>
+            )}
+            <p className="note">{photo ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
+          </section>
+
+          {!swapOn && (<section className="box" aria-labelledby="passo-opcoes">
+            <h3 id="passo-opcoes">
+              Opções <span className="opt-tag small">(opcional)</span>
+            </h3>
+            <details style={{ margin: 0, background: "none", border: 0, padding: 0 }}>
+              <summary>
+                Mudar o cenário
+                {prices.SCENERY_ADDON != null && <span className="small tert" style={{ marginLeft: 8 }}>+{coinsLabel(prices.SCENERY_ADDON)}</span>}
+              </summary>
+              <label className="lbl" htmlFor="scenery">
+                Descreva o cenário
+              </label>
+              <textarea id="scenery" className="field" value={scenery} maxLength={500} onChange={(e) => setScenery(e.target.value)} placeholder="Ex.: uma praça de Lisboa ao pôr do sol" />
+            </details>
+            <details style={{ marginTop: 8, background: "none", border: 0, padding: 0 }}>
+              <summary>Adicionar roteiro</summary>
+              <label className="lbl" htmlFor="script">
+                Texto falado no vídeo
+              </label>
+              <textarea id="script" className="field" value={script} maxLength={2000} onChange={(e) => setScript(e.target.value)} />
+            </details>
+          </section>)}
+          {error && <Alert kind="err">{error}</Alert>}
+        </div>
+      </div>
+
+      {hasPhoto && (
+        <div className="cta-bar">
+          {status === "authed" && (
+            <div className="row">
+              <span>{balance !== null ? `O seu saldo: ${coinsLabel(balance)}` : "A carregar saldo…"}</span>
+              <button type="button" className="link-btn" style={{ minHeight: 24 }} onClick={() => app.openPurchase({ beforeRedirect: savePhoto })}>
+                Comprar moedas
+              </button>
+            </div>
+          )}
+          <button type="button" className="btn cta block" disabled={busy} onClick={onCta}>
+            {label}
+          </button>
+          <p className="trust">Se falhar, não paga. IVA incluído.</p>
+          <p className="trust">As suas fotos e os seus vídeos são privados: só você os vê.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Marca ecrã de tarefa: esconde a barra de separadores (ver globals.css). */
+function FlowMarker() {
+  return <i className="flow-screen" hidden />;
+}
+
+function costOf(prices: Record<string, number>, type: string, withScenery: boolean): number | null {
+  const base = prices[type];
+  if (base == null) return null;
+  if (!withScenery) return base;
+  const addon = prices.SCENERY_ADDON;
+  return addon == null ? null : base + addon;
+}

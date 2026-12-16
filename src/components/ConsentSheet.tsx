@@ -1,0 +1,44 @@
+"use client";
+
+import { useState } from "react";
+import { Alert, Check } from "@/components/Fields";
+import { Sheet } from "@/components/Sheet";
+import { acceptConsent } from "@/lib/api/endpoints";
+import { messageFor } from "@/lib/errors";
+import type { ConsentStatus } from "@/lib/api/types";
+
+/** Consentimento v2 (texto vem do backend). Obrigatório antes da primeira geração; volta a pedir se a versão mudar. */
+export function ConsentSheet({ consent, onClose, onAccepted }: { consent: ConsentStatus; onClose: () => void; onAccepted: () => void }) {
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function accept() {
+    setBusy(true);
+    setError(null);
+    try {
+      await acceptConsent(consent.version);
+      onAccepted();
+    } catch (err) {
+      setError(messageFor(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title="Antes de gerar o seu primeiro vídeo" onClose={onClose}>
+      <div className="consent-text" tabIndex={0} aria-label="Texto do consentimento">
+        {consent.text.split("\n").filter((l) => l.trim()).map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+      </div>
+      <Check checked={checked} onChange={setChecked}>
+        Li e aceito.
+      </Check>
+      {error && <Alert kind="err">{error}</Alert>}
+      <button type="button" className="btn cta block" disabled={!checked || busy} onClick={accept}>
+        {busy ? "A guardar…" : "Aceitar e continuar"}
+      </button>
+    </Sheet>
+  );
+}
