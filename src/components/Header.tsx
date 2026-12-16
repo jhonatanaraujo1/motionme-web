@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AccountMenu } from "@/components/AccountMenu";
 import { useApp } from "@/context/app";
 import { coinsLabel } from "@/lib/format";
+import { site } from "@/lib/site";
 
 const icons = {
   home: <path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" />,
@@ -39,9 +40,9 @@ export function Header() {
     <>
       <header className="site-header">
         <div className="wrap bar">
-          <Link className="logo" href="/" aria-label="MotionMe, página inicial">
+          <Link className="logo" href="/" aria-label={`${site.name}, página inicial`}>
             <i aria-hidden="true" />
-            MotionMe
+            {site.name}
           </Link>
           <nav className="top" aria-label="Principal">
             <Link href="/" aria-current={curVal("/")}>

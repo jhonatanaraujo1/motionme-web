@@ -21,7 +21,7 @@ export function Footer() {
           <Link href="/precos">Preços</Link>
         </nav>
         <p>
-          © {new Date().getFullYear()} MotionMe · Preços em euros, IVA incluído. Os vídeos são gerados por inteligência artificial.
+          © {new Date().getFullYear()} {site.name} · Preços em euros, IVA incluído. Os vídeos são gerados por inteligência artificial.
         </p>
         <p className="small">
           {site.legalName} · NIF {site.legalNif} · {site.contactEmail}

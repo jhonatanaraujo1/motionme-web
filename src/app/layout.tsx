@@ -15,7 +15,7 @@ const serif = localFont({ src: "../fonts/InstrumentSerif-Italic-latin.woff2", we
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: "MotionMe — a sua foto, em movimento", template: "%s · MotionMe" },
+  title: { default: `${site.name} — a sua foto, em movimento`, template: `%s · ${site.name}` },
   description: "Escolha uma trend, envie uma foto e receba um vídeo gerado por IA. Pague em euros, com MB WAY, cartão ou Multibanco.",
   robots: { index: true, follow: true },
 };

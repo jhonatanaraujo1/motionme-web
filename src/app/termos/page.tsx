@@ -9,12 +9,12 @@ export default function Terms() {
     <LegalLayout title="Termos e Condições" updated="16 de dezembro de 2026">
       <h2>1. Quem somos</h2>
       <p>
-        O MotionMe é operado por {site.legalName} (NIF {site.legalNif}), com sede em {site.legalAddress}. Contacto: {site.contactEmail}.
+        O {site.name} é operado por {site.legalName} (NIF {site.legalNif}), com sede em {site.legalAddress}. Contacto: {site.contactEmail}.
       </p>
 
       <h2>2. O serviço</h2>
       <p>
-        O MotionMe permite escolher uma trend, enviar uma fotografia e receber um vídeo gerado por inteligência artificial em que a pessoa da fotografia reproduz o movimento da trend. Os vídeos são identificados como &quot;Gerado por IA&quot;. Ao publicá-los em redes sociais, deve cumprir as regras de cada rede sobre conteúdo gerado por IA.
+        O {site.name} permite escolher uma trend, enviar uma fotografia e receber um vídeo gerado por inteligência artificial em que a pessoa da fotografia reproduz o movimento da trend. Os vídeos são identificados como &quot;Gerado por IA&quot;. Ao publicá-los em redes sociais, deve cumprir as regras de cada rede sobre conteúdo gerado por IA.
       </p>
 
       <h2>3. Conta</h2>

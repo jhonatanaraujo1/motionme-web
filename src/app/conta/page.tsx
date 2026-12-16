@@ -13,6 +13,7 @@ import { fieldMessages, messageFor } from "@/lib/errors";
 import { coinsLabel } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 import { maskNif, nifError } from "@/lib/validation/nif";
+import { site } from "@/lib/site";
 import { passwordStrength } from "@/lib/validation/password";
 import { maskPhone, phoneError, toE164 } from "@/lib/validation/phone";
 
@@ -193,7 +194,7 @@ function DataSection() {
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = "motionme-os-meus-dados.json";
+      a.download = `${site.slug}-os-meus-dados.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {
