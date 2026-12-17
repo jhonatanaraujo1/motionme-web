@@ -27,6 +27,7 @@ const RULES: Rule[] = [
   { method: "GET", pattern: /^me$/ },
   { method: "PUT", pattern: /^me$/ },
   { method: "DELETE", pattern: /^me$/ },
+  { method: "PUT", pattern: /^me\/notifications$/ },
   { method: "POST", pattern: /^me\/password$/ },
   { method: "GET", pattern: /^me\/export$/ },
   { method: "GET", pattern: /^wallet$/ },
@@ -38,6 +39,12 @@ const RULES: Rule[] = [
   { method: "GET", pattern: new RegExp(`^generations/${UUID}$`) },
   { method: "GET", pattern: new RegExp(`^generations/${UUID}/export$`) },
   { method: "POST", pattern: /^assets$/ },
+  { method: "GET", pattern: /^generations\/preview-status$/ },
+  { method: "POST", pattern: /^generations\/preview$/ },
+  { method: "POST", pattern: new RegExp(`^generations/${UUID}/share$`) },
+  { method: "DELETE", pattern: new RegExp(`^generations/${UUID}/share$`) },
+  // Público (sem login): quem tem o link vê o vídeo. Token de 43 caracteres base64url.
+  { method: "GET", pattern: /^public\/share\/[A-Za-z0-9_-]{43}$/ },
 ];
 
 const MAX_BODY_BYTES = 12 * 1024 * 1024;

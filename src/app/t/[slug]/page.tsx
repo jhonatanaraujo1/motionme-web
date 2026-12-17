@@ -7,7 +7,7 @@ import { Alert } from "@/components/Fields";
 import { PreviewVideo } from "@/components/PreviewVideo";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { useApp } from "@/context/app";
-import { createGeneration, getCoinPackages, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
+import { createGeneration, createPreview, getCoinPackages, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { coinsLabel, formatEur } from "@/lib/format";
@@ -29,6 +29,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const templates = useResource((s) => getTemplates(s), []);
   const pricing = useResource(() => getPricing(), []);
   const packs = useResource(() => getCoinPackages(), []);
+  const previewStatus = useResource((s) => getPreviewStatus(s), [status], status === "authed");
   const tpl = templates.data?.find((t) => t.slug === slug) ?? null;
 
   const [photo, setPhoto] = useState<(PreparedPhoto & { url: string }) | null>(null);
@@ -194,6 +195,34 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     void generate().finally(() => {
       inFlight.current = false;
     });
+  }
+
+  // Prévia grátis: só na troca de pessoa (modelo mais barato), 1 por conta, com teto diário. O backend decide; aqui só se oferece.
+  const previewOn = swapOn && status === "authed" && previewStatus.data?.available === true && hasPhoto;
+  async function tryPreview() {
+    if (!tpl || busy || inFlight.current) return;
+    inFlight.current = true;
+    setError(null);
+    try {
+      if (!(await app.ensureConsent())) return;
+      let assetId = reuseAssetId;
+      if (!assetId && photo) {
+        setPhase("uploading");
+        assetId = (await uploadPhoto(photo.blob, photo.name)).id;
+      }
+      if (!assetId) return;
+      setPhase("creating");
+      await createPreview(assetId, tpl.id);
+      void clearDraft();
+      app.toast("Prévia na fila. Veja o estado em Os meus vídeos.");
+      router.push("/videos");
+    } catch (e) {
+      setPhase("idle");
+      if (e instanceof ApiError && e.code === "CONSENT_REQUIRED") void app.ensureConsent();
+      setError(previewMessage(e));
+    } finally {
+      inFlight.current = false;
+    }
   }
 
   const entry = entryPack(packs.data);
@@ -370,6 +399,11 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </button>
             </div>
           )}
+          {previewOn && (
+            <button type="button" className="btn sec block" disabled={busy} onClick={() => void tryPreview()}>
+              Experimentar grátis · 1 por conta
+            </button>
+          )}
           <button type="button" className="btn cta block" disabled={busy} onClick={onCta}>
             {label}
           </button>
@@ -384,6 +418,16 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
 /** Marca ecrã de tarefa: esconde a barra de separadores (ver globals.css). */
 function FlowMarker() {
   return <i className="flow-screen" hidden />;
+}
+
+/** Mensagens da prévia grátis. O backend não diz qual regra de abuso falhou: o texto também não. */
+function previewMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.code === "PREVIEW_ALREADY_USED") return "Já usou a sua prévia grátis. Pode gerar o vídeo completo com moedas.";
+    if (e.code === "PREVIEW_CAP_REACHED") return "As prévias grátis de hoje esgotaram. Volte amanhã ou gere o vídeo completo com moedas.";
+    if (e.code === "PREVIEW_NOT_AVAILABLE") return "A prévia grátis não está disponível neste momento.";
+  }
+  return messageFor(e, "generate");
 }
 
 function costOf(prices: Record<string, number>, type: string, withScenery: boolean): number | null {

@@ -7,7 +7,7 @@ import { Alert, Check, Field, PasswordField } from "@/components/Fields";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { Sheet } from "@/components/Sheet";
 import { useApp } from "@/context/app";
-import { changePassword, deleteAccount, exportData, getConsent, getProfile, updateProfile } from "@/lib/api/endpoints";
+import { changePassword, deleteAccount, exportData, getConsent, getProfile, setNotifications, updateProfile } from "@/lib/api/endpoints";
 import type { Profile } from "@/lib/api/types";
 import { fieldMessages, messageFor } from "@/lib/errors";
 import { coinsLabel } from "@/lib/format";
@@ -59,6 +59,7 @@ function ProfileSection() {
       {profile.loading && !profile.data && <LinesSkeleton lines={4} />}
       {profile.error != null && <Alert kind="err">{messageFor(profile.error)}</Alert>}
       {profile.data && <ProfileForm profile={profile.data} onSaved={profile.set} />}
+      {profile.data && <NotifyToggle initial={profile.data.notifyReady !== false} />}
     </section>
   );
 }
@@ -114,6 +115,39 @@ function ProfileForm({ profile, onSaved }: { profile: Profile; onSaved: (p: Prof
         {busy ? "A guardar…" : "Guardar"}
       </button>
     </form>
+  );
+}
+
+function NotifyToggle({ initial }: { initial: boolean }) {
+  const { toast } = useApp();
+  const [on, setOn] = useState(initial);
+  const [busy, setBusy] = useState(false);
+
+  async function change(v: boolean) {
+    const before = on;
+    setOn(v);
+    setBusy(true);
+    try {
+      await setNotifications(v);
+      toast(v ? "Vamos avisá-lo por email quando o vídeo estiver pronto." : "Aviso por email desativado.");
+    } catch (err) {
+      setOn(before);
+      toast(messageFor(err), "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset className="form-card" aria-labelledby="notificacoes" disabled={busy} style={{ border: 0, padding: 0 }}>
+      <h2 id="notificacoes" style={{ fontSize: 22 }}>
+        Notificações
+      </h2>
+      <Check checked={on} onChange={(v) => void change(v)}>
+        Avisar-me por email quando um vídeo ficar pronto.
+      </Check>
+      <p className="muted small">É uma mensagem de serviço sobre um pedido seu, não é publicidade. Pode desativá-la aqui a qualquer momento.</p>
+    </fieldset>
   );
 }
 

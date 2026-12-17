@@ -56,6 +56,8 @@ export interface Profile {
   marketingOptIn: boolean;
   emailVerified: boolean;
   createdAt: string;
+  /** Avisar por email quando um vídeo fica pronto (mensagem de serviço). */
+  notifyReady?: boolean;
 }
 
 export interface ConsentStatus {

@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { PreviewVideo } from "@/components/PreviewVideo";
+import { useApp } from "@/context/app";
+import { createShare, revokeShare } from "@/lib/api/endpoints";
 import type { JobView, TemplateView } from "@/lib/api/types";
+import { messageFor } from "@/lib/errors";
 import { coinsLabel, daysUntil, formatDate } from "@/lib/format";
 import { isHttpsUrl } from "@/lib/safe-redirect";
 import { REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
@@ -64,6 +68,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
               <Link className="btn sec sm" href={`/videos/${encodeURIComponent(job.id)}`}>
                 Preparar para publicar
               </Link>
+              <ShareButton id={job.id} title={title} />
               <button type="button" className="btn sec sm" onClick={redo}>
                 Refazer
               </button>
@@ -84,7 +89,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
           <>
             <span className="badge fail">Falhou</span>
             <span className="small">
-              Não correu bem. Devolvemos {coinsLabel(job.coinsCharged)}.
+              {job.coinsCharged === 0 ? "A prévia não correu bem. Não gastou nada e pode tentar de novo." : <>Não correu bem. Devolvemos {coinsLabel(job.coinsCharged)}.</>}
             </span>
             <button type="button" className="btn sec sm" onClick={redo}>
               Tentar de novo
@@ -98,6 +103,63 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
         )}
       </div>
     </article>
+  );
+}
+
+/** Partilha por link: não é pública, só quem recebe o link vê o vídeo. Criar outro link desativa o anterior. */
+function ShareButton({ id, title }: { id: string; title: string }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+
+  async function share() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { token } = await createShare(id);
+      const url = `${window.location.origin}/v/${token}`;
+      setLink(url);
+      if (typeof navigator.share === "function") {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch {
+          /* cancelou a folha de partilha: cai para copiar o link */
+        }
+      }
+      await navigator.clipboard.writeText(url);
+      toast("Link copiado. Quem o tiver vê este vídeo.");
+    } catch (e) {
+      toast(messageFor(e), "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stop() {
+    setBusy(true);
+    try {
+      await revokeShare(id);
+      setLink(null);
+      toast("Link desativado.");
+    } catch (e) {
+      toast(messageFor(e), "bad");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="btn sec sm" onClick={() => void share()} disabled={busy}>
+        {link ? "Copiar link" : "Partilhar"}
+      </button>
+      {link && (
+        <button type="button" className="btn ghost sm" onClick={() => void stop()} disabled={busy}>
+          Desativar link
+        </button>
+      )}
+    </>
   );
 }
 
