@@ -63,7 +63,12 @@ export function Header() {
             <button type="button" className={`pill${pendingPayment ? " pending" : ""}`} onClick={() => openPurchase()} aria-label={`Saldo: ${balance === null ? "a carregar" : coinsLabel(balance)}. Comprar moedas`}>
               <span className="dot" aria-hidden="true" />
               {balance === null ? "…" : coinsLabel(balance)}
-              {pendingPayment && <span className="small tert hide-m">a aguardar pagamento</span>}
+              {pendingPayment && (
+                <>
+                  <span className="small tert hide-m">a aguardar pagamento</span>
+                  <span className="small tert only-m">pendente</span>
+                </>
+              )}
             </button>
             <AccountMenu />
           </>

@@ -17,7 +17,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: `${site.name} — a sua foto, em movimento`, template: `%s · ${site.name}` },
   description: "Escolha uma trend, envie uma foto e receba um vídeo gerado por IA. Pague em euros, com MB WAY, cartão ou Multibanco.",
+  applicationName: site.name,
   robots: { index: true, follow: true },
+  openGraph: { type: "website", locale: "pt_PT", siteName: site.name, title: `${site.name}: a sua foto, em movimento`, description: "Escolha uma trend, envie uma foto e receba um vídeo gerado por IA." },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

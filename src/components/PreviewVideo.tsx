@@ -5,11 +5,14 @@ import { isHttpsUrl } from "@/lib/safe-redirect";
 
 const DEV_PREVIEWS = new Set(["danca-viral", "noite-de-gala"]);
 
+/** Fundo de reserva dentro da paleta da marca (violeta a magenta), nunca matizes aleatórias. */
+const BRAND_HUES = [262, 276, 290, 304, 248];
+
 export function gradientFor(seed: string): string {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  const a = h % 360;
-  return `linear-gradient(160deg, hsl(${a} 68% 46%), hsl(${(a + 70) % 360} 70% 26%))`;
+  const a = BRAND_HUES[h % BRAND_HUES.length] ?? 262;
+  return `linear-gradient(160deg, hsl(${a} 52% 38%), hsl(${a} 56% 16%))`;
 }
 
 /**

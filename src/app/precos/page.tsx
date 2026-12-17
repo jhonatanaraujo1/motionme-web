@@ -5,8 +5,8 @@ import { Alert } from "@/components/Fields";
 import { useApp } from "@/context/app";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
-import { coinsLabel, formatEur } from "@/lib/format";
-import { baseCostOf, perVideoCents, videosIn } from "@/lib/pricing";
+import { PackGrid } from "@/components/PackGrid";
+import { baseCostOf } from "@/lib/pricing";
 import { useResource } from "@/lib/use-resource";
 
 export default function PricesPage() {
@@ -24,19 +24,7 @@ export default function PricesPage() {
 
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
       {packs.data && (
-        <div className="packs wide">
-          {[...packs.data].sort((a, b) => a.coins - b.coins).map((p) => (
-            <div key={p.code} className="pack" style={{ cursor: "default" }}>
-              <div className="vids">{base ? `${videosIn(p.coins, base)} vídeos` : coinsLabel(p.coins)}</div>
-              <div className="small muted">
-                {coinsLabel(p.coins)}
-                {base ? ` · ≈ ${formatEur(perVideoCents(p, base))} por vídeo` : ""}
-              </div>
-              <div className="price">{formatEur(p.priceCents)}</div>
-              <div className="small tert">IVA incluído</div>
-            </div>
-          ))}
-        </div>
+        <PackGrid packs={packs.data} baseCost={base} />
       )}
       {packs.data && (
         <p className="mt2">

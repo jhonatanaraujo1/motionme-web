@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { GridSkeleton } from "@/components/Skeletons";
 import { TemplateCard } from "@/components/TemplateCard";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
-import { baseCostOf, entryPack, perVideoCents, videosIn } from "@/lib/pricing";
+import { PackGrid } from "@/components/PackGrid";
+import { baseCostOf, entryPack, perVideoCents } from "@/lib/pricing";
 import { categoryLabel } from "@/lib/categories";
-import { coinsLabel, formatEur, formatInt } from "@/lib/format";
+import { formatEur } from "@/lib/format";
 import { messageFor } from "@/lib/errors";
 import { getTemplates } from "@/lib/api/endpoints";
 import { useResource } from "@/lib/use-resource";
@@ -17,7 +18,8 @@ export default function Landing() {
   const pricing = useResource(() => getPricing(), []);
   const base = baseCostOf(pricing.data);
   const entry = entryPack(packs.data);
-  const subtitle = [entry && base ? `≈ ${formatEur(perVideoCents(entry, base))} por vídeo` : null, "MB WAY", "Se falhar, não paga"].filter(Boolean).join(" · ");
+  const proofs = [entry && base ? `≈ ${formatEur(perVideoCents(entry, base))} por vídeo` : null, "Paga com MB WAY", "Se falhar, não paga"].filter((x): x is string => x !== null);
+  const hasTemplates = (templates.data?.length ?? 0) > 0;
   const [cat, setCat] = useState("todas");
 
   const categories = useMemo(() => {
@@ -34,7 +36,16 @@ export default function Landing() {
           <br className="br-m" />
           <em>Já está a dançar.</em>
         </h1>
-        <p className="sub">{subtitle}</p>
+        <ul className="proofs" aria-label="Vantagens">
+          {proofs.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        <p className="hero-cta">
+          <a className="btn cta" href={hasTemplates ? "#trends" : "#como"}>
+            {hasTemplates ? "Ver trends" : "Ver como funciona"}
+          </a>
+        </p>
       </section>
 
       {templates.data && templates.data.length > 0 && (
@@ -63,7 +74,7 @@ export default function Landing() {
           <p className="muted small">Volte daqui a pouco. Vai valer a pena.</p>
         </div>
       )}
-      {templates.data && templates.data.length > 0 && <div className="grid">{visible.map((t) => <TemplateCard key={t.id} t={t} />)}</div>}
+      {templates.data && templates.data.length > 0 && <div className="grid" id="trends">{visible.map((t) => <TemplateCard key={t.id} t={t} />)}</div>}
 
       <section className="blk" aria-labelledby="como">
         <h2 id="como">Como funciona</h2>
@@ -90,19 +101,7 @@ export default function Landing() {
         <section className="blk" aria-labelledby="pacotes">
           <h2 id="pacotes">Pacotes de moedas</h2>
           <p className="muted small">Preços finais, em euros, com IVA incluído.</p>
-          <div className="packs wide">
-            {[...packs.data].sort((a, b) => a.coins - b.coins).map((p) => (
-              <div key={p.code} className="pack" style={{ cursor: "default" }}>
-                <div className="vids">{base ? `${formatInt(videosIn(p.coins, base))} vídeos` : coinsLabel(p.coins)}</div>
-                <div className="small muted">
-                  {coinsLabel(p.coins)}
-                  {base ? ` · ≈ ${formatEur(perVideoCents(p, base))} por vídeo` : ""}
-                </div>
-                <div className="price">{formatEur(p.priceCents)}</div>
-                <div className="small tert">IVA incluído</div>
-              </div>
-            ))}
-          </div>
+          <PackGrid packs={packs.data} baseCost={base} />
         </section>
       )}
 

@@ -11,5 +11,5 @@ const LABELS: Record<string, string> = {
 export function categoryLabel(category: string): string {
   const known = LABELS[category.toLowerCase()];
   if (known) return known;
-  return category.charAt(0).toUpperCase() + category.slice(1);
+  return category.charAt(0).toUpperCase() + category.slice(1).toLowerCase();
 }

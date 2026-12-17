@@ -65,13 +65,18 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
                   Descarregar
                 </a>
               )}
-              <Link className="btn sec sm" href={`/videos/${encodeURIComponent(job.id)}`}>
-                Preparar para publicar
-              </Link>
               <ShareButton id={job.id} title={title} />
-              <button type="button" className="btn sec sm" onClick={redo}>
-                Refazer
-              </button>
+              <details className="more">
+                <summary>Mais opções</summary>
+                <div>
+                  <Link className="btn sec sm" href={`/videos/${encodeURIComponent(job.id)}`}>
+                    Preparar para publicar
+                  </Link>
+                  <button type="button" className="btn sec sm" onClick={redo}>
+                    Refazer
+                  </button>
+                </div>
+              </details>
             </div>
           </>
         )}

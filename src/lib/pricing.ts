@@ -20,3 +20,13 @@ export function entryPack(packs: CoinPackage[] | null | undefined): CoinPackage 
   if (!packs || packs.length === 0) return null;
   return [...packs].sort((a, b) => a.priceCents - b.priceCents)[0] ?? null;
 }
+
+/** "1 vídeo" / "7 vídeos" (pt-PT: só o 1 é singular). */
+export function videosLabel(n: number): string {
+  return `${n} ${n === 1 ? "vídeo" : "vídeos"}`;
+}
+
+/** Moedas que sobram depois de gastar `cost` em vídeos inteiros; guardam-se para o próximo. */
+export function leftoverCoins(coins: number, cost: number): number {
+  return cost > 0 ? coins - videosIn(coins, cost) * cost : 0;
+}

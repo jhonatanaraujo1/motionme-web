@@ -6,14 +6,17 @@ import { Sheet } from "@/components/Sheet";
 import { checkout, getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import type { CoinPackage } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
-import { coinsLabel, formatEur, formatInt } from "@/lib/format";
-import { perVideoCents, videosIn } from "@/lib/pricing";
+import { coinsLabel, formatEur } from "@/lib/format";
+import { leftoverCoins, perVideoCents, videosIn, videosLabel } from "@/lib/pricing";
+import { onRadioKeys } from "@/lib/radio-keys";
 import { isStripeCheckoutUrl } from "@/lib/safe-redirect";
 import { nowMs, writeSession } from "@/lib/storage";
 
 export interface PurchaseOptions {
   /** Moedas em falta para a ação em curso (só para o cabeçalho). */
   missing?: number;
+  /** Pacote a pré-selecionar (ex.: o que o utilizador tocou na lista de preços). */
+  packCode?: string;
   /** Chamado antes de sair para o Stripe (ex.: guardar a foto no dispositivo). */
   beforeRedirect?: () => Promise<void>;
 }
@@ -38,7 +41,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
         if (!live) return;
         const sorted = [...list].sort((a, b) => a.coins - b.coins);
         setPacks(sorted);
-        setSelected((sorted.find((p) => p.code === "PRO") ?? sorted[Math.floor(sorted.length / 2)])?.code ?? null);
+        setSelected((sorted.find((p) => p.code === options.packCode) ?? sorted.find((p) => p.code === "PRO") ?? sorted[Math.floor(sorted.length / 2)])?.code ?? null);
       })
       .catch((e: unknown) => live && setLoadError(messageFor(e)));
     getPricing()
@@ -47,6 +50,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const chosen = packs?.find((p) => p.code === selected) ?? null;
@@ -84,16 +88,17 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       {loadError && <Alert kind="err">{loadError}</Alert>}
 
       {packs && (
-        <div className="packs compact" role="radiogroup" aria-label="Pacotes de moedas">
+        <div className="packs compact" role="radiogroup" aria-label="Pacotes de moedas" onKeyDown={onRadioKeys}>
           {packs.map((p) => {
             return (
-              <button key={p.code} type="button" role="radio" aria-checked={p.code === selected} className="pack" onClick={() => setSelected(p.code)}>
+              <button key={p.code} type="button" role="radio" aria-checked={p.code === selected} tabIndex={p.code === selected ? 0 : -1} className="pack" onClick={() => setSelected(p.code)}>
                 {p.code === bestCode && <span className="best">MELHOR VALOR</span>}
-                <span className="vids">{baseCost ? `${formatInt(videosIn(p.coins, baseCost))} vídeos` : coinsLabel(p.coins)}</span>
+                <span className="vids">{baseCost ? videosLabel(videosIn(p.coins, baseCost)) : coinsLabel(p.coins)}</span>
                 <span className="price">{formatEur(p.priceCents)}</span>
                 <span className="small muted">
                   {coinsLabel(p.coins)}
                   {baseCost ? ` · ≈ ${formatEur(perVideoCents(p, baseCost))} por vídeo` : " · IVA incluído"}
+                  {baseCost && leftoverCoins(p.coins, baseCost) > 0 ? ` · sobram ${coinsLabel(leftoverCoins(p.coins, baseCost))}` : ""}
                 </span>
               </button>
             );

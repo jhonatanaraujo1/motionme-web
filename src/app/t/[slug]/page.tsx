@@ -14,6 +14,7 @@ import { coinsLabel, formatEur } from "@/lib/format";
 import { entryPack, perVideoCents } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
+import { onRadioKeys } from "@/lib/radio-keys";
 import { readSession, REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
 import { useResource } from "@/lib/use-resource";
 
@@ -226,6 +227,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   }
 
   const entry = entryPack(packs.data);
+  /** Euros primeiro (é assim que o utilizador pensa); moedas a seguir. */
+  const priceTag = (coins: number | undefined | null): string => (coins == null ? "" : entry ? `≈ ${formatEur(perVideoCents(entry, coins))} · ${coinsLabel(coins)}` : coinsLabel(coins));
   const enough = status === "authed" && cost !== null && balance !== null && balance >= cost;
   let label: string;
   if (busy) label = phase === "uploading" ? "A enviar a foto…" : "A criar o vídeo…";
@@ -290,36 +293,32 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           {tpl.supportsSwap === true && (
             <section aria-labelledby="passo-modo">
               <h3 id="passo-modo">Como quer o vídeo?</h3>
-              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo">
-                <button type="button" role="radio" aria-checked={mode === "photo"} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
+              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
+                <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
                   <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
-                  <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.{prices.MOTION_TRANSFER_STD != null ? ` · desde ${coinsLabel(prices.MOTION_TRANSFER_STD)}` : ""}</span>
+                  <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.{prices.MOTION_TRANSFER_STD != null ? ` · desde ${priceTag(prices.MOTION_TRANSFER_STD)}` : ""}</span>
                 </button>
-                <button type="button" role="radio" aria-checked={mode === "video"} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
+                <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
                   <strong>No vídeo do trend</strong>
                   <span className="small">O seu rosto entra <b>no vídeo original</b>, no lugar de quem dança. O cenário e a coreografia ficam iguais.</span>
-                  <span className="small tert">Serve uma selfie de rosto de frente.{prices.PERSON_SWAP != null ? ` · ${coinsLabel(prices.PERSON_SWAP)}` : ""}</span>
+                  <span className="small tert">Serve uma selfie de rosto de frente.{prices.PERSON_SWAP != null ? ` · ${priceTag(prices.PERSON_SWAP)}` : ""}</span>
                 </button>
               </div>
-              <p className="note">A pré-visualização do trend é o vídeo original: é nele que o seu rosto entra no segundo modo.</p>
             </section>
           )}
           {!swapOn && !script.trim() && prices.MOTION_TRANSFER_STD != null && prices.MOTION_TRANSFER != null && (
             <section aria-labelledby="passo-qualidade">
               <h3 id="passo-qualidade">Qualidade</h3>
-              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade">
+              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade" onKeyDown={onRadioKeys}>
                 {([
                   ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER],
                   ["normal", "Normal", "720p. Bom para experimentar uma trend.", prices.MOTION_TRANSFER_STD],
                 ] as const).map(([id, title, desc, coins]) => (
-                  <button key={id} type="button" role="radio" aria-checked={quality === id} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => setQuality(id)}>
+                  <button key={id} type="button" role="radio" aria-checked={quality === id} tabIndex={quality === id ? 0 : -1} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => setQuality(id)}>
                     <strong>{title}</strong>
                     <span className="small">{desc}</span>
-                    <span className="small tert">
-                      {coinsLabel(coins)}
-                      {entry ? ` · ≈ ${formatEur(perVideoCents(entry, coins))}` : ""}
-                    </span>
+                    <span className="small tert">{priceTag(coins)}</span>
                   </button>
                 ))}
               </div>
@@ -360,6 +359,19 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 {photoError}
               </p>
             )}
+            {!photo && (
+              <details className="guide">
+                <summary>Que foto serve?</summary>
+                <ul>
+                  <li>
+                    <b>Serve:</b> uma só pessoa, rosto de frente e bem iluminado, nitidez, {swapOn ? "sem óculos de sol nem nada a tapar a cara" : "corpo inteiro ou meio corpo à vista"}.
+                  </li>
+                  <li>
+                    <b>Não serve:</b> grupos, fotos desfocadas ou escuras, rosto de lado ou cortado, filtros pesados.
+                  </li>
+                </ul>
+              </details>
+            )}
             <p className="note">{photo ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
           </section>
 
@@ -393,22 +405,21 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         <div className="cta-bar">
           {status === "authed" && (
             <div className="row">
-              <span>{balance !== null ? `O seu saldo: ${coinsLabel(balance)}` : "A carregar saldo…"}</span>
-              <button type="button" className="link-btn" style={{ minHeight: 24 }} onClick={() => app.openPurchase({ beforeRedirect: savePhoto })}>
+              <span>{balance !== null ? `Saldo: ${coinsLabel(balance)}` : "A carregar saldo…"}</span>
+              <button type="button" className="link-btn" onClick={() => app.openPurchase({ beforeRedirect: savePhoto })}>
                 Comprar moedas
               </button>
             </div>
           )}
-          {previewOn && (
-            <button type="button" className="btn sec block" disabled={busy} onClick={() => void tryPreview()}>
-              Experimentar grátis · 1 por conta
-            </button>
-          )}
           <button type="button" className="btn cta block" disabled={busy} onClick={onCta}>
             {label}
           </button>
-          <p className="trust">Se falhar, não paga. IVA incluído.</p>
-          <p className="trust">As suas fotos e os seus vídeos são privados: só você os vê.</p>
+          {previewOn && (
+            <button type="button" className="link-btn block-link" disabled={busy} onClick={() => void tryPreview()}>
+              Experimentar grátis · 1 por conta
+            </button>
+          )}
+          <p className="trust">Se falhar, não paga · IVA incluído · As suas fotos e vídeos são privados.</p>
         </div>
       )}
     </div>
