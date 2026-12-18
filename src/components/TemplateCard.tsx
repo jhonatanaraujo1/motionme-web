@@ -13,7 +13,7 @@ export function TemplateCard({ t }: { t: TemplateView }) {
   const badge = t.badge ? BADGE[t.badge] : undefined;
   return (
     <Link className="card" href={`/t/${encodeURIComponent(t.slug)}`} aria-label={`Usar a trend ${t.title}`} style={{ textDecoration: "none", color: "inherit" }}>
-      <div className="thumb">
+      <div className={`thumb${t.landscapePreview ? " wide" : ""}`}>
         <PreviewVideo src={t.previewUrl} seed={t.slug} />
         {badge && <span className={badge.cls}>{badge.label}</span>}
         <span className="big">{t.title}</span>

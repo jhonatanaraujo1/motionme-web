@@ -27,6 +27,9 @@ export default function Landing() {
     return ["todas", ...Array.from(set)];
   }, [templates.data]);
   const visible = (templates.data ?? []).filter((t) => cat === "todas" || t.category === cat);
+  // Os vídeos horizontais têm cartão deitado (16:9) e ficam juntos, lado a lado, numa grelha própria.
+  const tall = visible.filter((t) => !t.landscapePreview);
+  const wide = visible.filter((t) => t.landscapePreview);
 
   return (
     <div className="wrap">
@@ -74,7 +77,12 @@ export default function Landing() {
           <p className="muted small">Volte daqui a pouco. Vai valer a pena.</p>
         </div>
       )}
-      {templates.data && templates.data.length > 0 && <div className="grid" id="trends">{visible.map((t) => <TemplateCard key={t.id} t={t} />)}</div>}
+      {templates.data && templates.data.length > 0 && (
+        <>
+          <div className="grid" id="trends">{tall.map((t) => <TemplateCard key={t.id} t={t} />)}</div>
+          {wide.length > 0 && <div className="grid-wide">{wide.map((t) => <TemplateCard key={t.id} t={t} />)}</div>}
+        </>
+      )}
 
       <section className="blk" aria-labelledby="como">
         <h2 id="como">Como funciona</h2>

@@ -270,8 +270,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     <div className="wrap">
       <FlowMarker />
       <div className="gen">
-        <div className="stage-col">
-          <div className="stage">
+        <div className={`stage-col${tpl.landscapePreview ? " wide" : ""}`}>
+          <div className={`stage${tpl.landscapePreview ? " wide" : ""}`}>
             <PreviewVideo src={tpl.previewUrl} seed={tpl.slug} autoPlayAlways />
             <span className="ai">IA</span>
             <span className="big">{tpl.title}</span>

@@ -31,7 +31,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
 
   return (
     <article className="card" aria-label={`${title}: ${statusText(job, expired)}`}>
-      <div className={`thumb${expired ? " expired" : ""}`}>
+      <div className={`thumb${expired ? " expired" : ""}${template?.landscapePreview ? " contain" : ""}`}>
         {job.status === "SUCCEEDED" && !expired && isHttpsUrl(job.resultUrl) ? (
           <video src={job.resultUrl} controls playsInline preload="metadata" aria-label={`Vídeo gerado por IA: ${title}`} />
         ) : (

@@ -9,6 +9,8 @@ export interface TemplateView {
   durationSeconds: number;
   /** true = esta trend oferece "No vídeo do trend" (troca de pessoa). */
   supportsSwap?: boolean;
+  /** true = o vídeo de pré-visualização é horizontal (16:9): o cartão desenha-se deitado, sem barras pretas. */
+  landscapePreview?: boolean;
 }
 
 export interface CoinPackage {
