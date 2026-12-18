@@ -18,10 +18,27 @@ export function gradientFor(seed: string): string {
 /**
  * Pré-visualização da trend: vídeo mudo em loop só quando visível; respeita prefers-reduced-motion
  * (sem autoplay, mostra o fundo). Se o vídeo falhar, o fundo em gradiente fica como cartão.
+ *
+ * Com `controls` (ecrã da trend) é um player a sério: play/pausa, barra para recuar, volume e ecrã inteiro (controlos
+ * nativos, que no iPhone abrem o player do sistema). Arranca mudo porque os browsers só deixam arrancar sozinho
+ * sem som; o botão "Ligar som" liga o som com um toque. Sem `controls` (grelha e cartões) é só ambiente, mudo.
  */
-export function PreviewVideo({ src, seed, autoPlayAlways = false }: { src: string; seed: string; autoPlayAlways?: boolean }) {
+export function PreviewVideo({
+  src,
+  seed,
+  autoPlayAlways = false,
+  controls = false,
+  label,
+}: {
+  src: string;
+  seed: string;
+  autoPlayAlways?: boolean;
+  controls?: boolean;
+  label?: string;
+}) {
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
+  const [silent, setSilent] = useState(true);
   // Producao: so https (CDN). Dev local: videos de teste em /dev-previews/<slug>.mp4 (pasta fora do deploy, ver .vercelignore).
   const dev = process.env.NODE_ENV !== "production" && DEV_PREVIEWS.has(seed);
   const url = dev ? `/dev-previews/${seed}.mp4` : src;
@@ -47,6 +64,15 @@ export function PreviewVideo({ src, seed, autoPlayAlways = false }: { src: strin
     return () => io.disconnect();
   }, [playable, autoPlayAlways]);
 
+  function turnSoundOn() {
+    const v = ref.current;
+    if (!v) return;
+    v.muted = false;
+    if (v.volume === 0) v.volume = 1;
+    setSilent(false);
+    void v.play().catch(() => undefined); // o toque conta como gesto: o browser deixa tocar com som
+  }
+
   return (
     <>
       <div style={{ position: "absolute", inset: 0, background: gradientFor(seed) }} aria-hidden="true" />
@@ -58,9 +84,23 @@ export function PreviewVideo({ src, seed, autoPlayAlways = false }: { src: strin
           loop
           playsInline
           preload="metadata"
-          aria-hidden="true"
+          controls={controls}
+          aria-hidden={controls ? undefined : true}
+          aria-label={controls ? `Pré-visualização: ${label ?? "trend"}` : undefined}
+          onVolumeChange={controls ? (e) => setSilent(e.currentTarget.muted || e.currentTarget.volume === 0) : undefined}
           onError={() => setFailed(true)}
         />
+      )}
+      {playable && controls && silent && (
+        <button type="button" className="snd" onClick={turnSoundOn} aria-label="Ligar o som do vídeo">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5z" />
+            <path d="M16 9a4 4 0 0 1 0 6" />
+            <path d="M19 6a8 8 0 0 1 0 12" />
+          </svg>
+          <span className="snd-long">Ligar som</span>
+          <span className="snd-short">Som</span>
+        </button>
       )}
     </>
   );
