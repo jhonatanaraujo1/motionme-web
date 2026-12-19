@@ -40,7 +40,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const [scenery, setScenery] = useState("");
   const [script, setScript] = useState("");
   // "photo" = a dança entra na minha foto (cenário da foto). "video" = eu entro no vídeo do trend (cenário do vídeo).
-  const [mode, setMode] = useState<"photo" | "video">("photo");
+  // Por defeito "video": é o que se vende (a minha pessoa dentro do vídeo da trend). Só tem efeito onde a trend suporta a troca (swapOn).
+  const [mode, setMode] = useState<"photo" | "video">("video");
   // "max" = Kling Pro 1080p; "normal" = Std 720p, mais barato. O roteiro so existe em qualidade maxima.
   const [quality, setQuality] = useState<"max" | "normal">("max");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -62,7 +63,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   useEffect(() => {
     let live = true;
     (async () => {
-      if (live && readSession(MODE_KEY + slug) === "video") setMode("video");
+      if (live && readSession(MODE_KEY + slug) === "photo") setMode("photo");
       const reuse = readSession(REUSE_PHOTO_KEY);
       if (reuse) {
         writeSession(REUSE_PHOTO_KEY, null);
@@ -300,15 +301,15 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
             <section aria-labelledby="passo-modo">
               <h3 id="passo-modo">Como quer o vídeo?</h3>
               <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
+                <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
+                  <strong>No vídeo do trend <span className="small tert">· Recomendado</span></strong>
+                  <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
+                  <span className="small tert">Serve uma selfie de rosto de frente.{prices.PERSON_SWAP != null ? ` · ${priceTag(prices.PERSON_SWAP)}` : ""}</span>
+                </button>
                 <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
                   <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
                   <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.{prices.MOTION_TRANSFER_STD != null ? ` · desde ${priceTag(prices.MOTION_TRANSFER_STD)}` : ""}</span>
-                </button>
-                <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
-                  <strong>No vídeo do trend</strong>
-                  <span className="small">O seu rosto entra <b>no vídeo original</b>, no lugar de quem dança. O cenário e a coreografia ficam iguais.</span>
-                  <span className="small tert">Serve uma selfie de rosto de frente.{prices.PERSON_SWAP != null ? ` · ${priceTag(prices.PERSON_SWAP)}` : ""}</span>
                 </button>
               </div>
             </section>
