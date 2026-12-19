@@ -34,7 +34,7 @@ export default function PricesPage() {
         </p>
       )}
       <p className="small muted mt2">
-        Pagamento por MB WAY, cartão ou Multibanco. Ao comprar, aceita receber as moedas de imediato e perde o direito de livre resolução de 14 dias. Veja os <Link href="/termos">Termos</Link>.
+        Pagamento por MB WAY, cartão ou Multibanco. Ao comprar, aceita receber as moedas de imediato e perde o direito de livre resolução de 14 dias. Reembolsos: pedido por email, analisado em até 5 dias úteis e só concluído depois de confirmado no Stripe. Veja os <Link href="/termos">Termos</Link>.
       </p>
     </div>
   );

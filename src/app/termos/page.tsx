@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Termos e Condições" };
 
 export default function Terms() {
   return (
-    <LegalLayout title="Termos e Condições" updated="16 de dezembro de 2026">
+    <LegalLayout title="Termos e Condições" updated="19 de dezembro de 2026">
       <h2>1. Quem somos</h2>
       <p>
         O {site.name} é operado por {site.legalName} (NIF {site.legalNif}), com sede em {site.legalAddress}. Contacto: {site.contactEmail}.
@@ -40,7 +40,20 @@ export default function Terms() {
         As moedas são conteúdo digital fornecido de imediato. Antes de pagar, pedimos o seu consentimento expresso para o fornecimento imediato e o reconhecimento de que, com o fornecimento iniciado, perde o direito de livre resolução de 14 dias (Decreto-Lei n.º 24/2014, artigo 17.º, alínea m). Enviamos a confirmação por email. Esta renúncia não afeta o direito à devolução das moedas de gerações falhadas nem os direitos de garantia legal.
       </p>
 
-      <h2>6. Fotografias e conteúdo</h2>
+      <h2>6. Reembolsos</h2>
+      <p>
+        Para pedir um reembolso em dinheiro, escreva para {site.contactEmail} com o email da sua conta e a data da compra. Cada pedido é analisado por uma pessoa.
+      </p>
+      <ul>
+        <li>Analisamos o pedido em até 5 dias úteis. Enquanto não houver decisão, o pedido fica pendente.</li>
+        <li>Nada é devolvido, e o seu saldo de moedas não é alterado, até o reembolso estar resolvido e confirmado no Stripe, o nosso processador de pagamentos. Só depois dessa confirmação lhe dizemos que está feito.</li>
+        <li>Se o pedido for aceite, o valor volta pelo mesmo meio de pagamento da compra e as moedas por usar dessa compra são retiradas da sua conta. As moedas já gastas em vídeos gerados com sucesso são analisadas caso a caso.</li>
+        <li>Depois de aceite, o valor demora normalmente: MB WAY, alguns minutos; Multibanco, cerca de 1 dia útil; cartão, 5 a 10 dias úteis a aparecer no extrato. Os prazos finais dependem do seu banco.</li>
+        <li>Se o Stripe não conseguir concluir o reembolso, contactamo-lo para o fazer por outra via.</li>
+        <li>Isto não afeta os direitos que a lei lhe garante, nem a devolução automática das moedas de gerações falhadas (secções 4 e 5).</li>
+      </ul>
+
+      <h2>7. Fotografias e conteúdo</h2>
       <ul>
         <li>Só pode enviar fotografias suas ou de pessoas que tenham autorizado expressamente, e que tenham 18 anos ou mais. Declara essa autorização no consentimento que dá antes de gerar.</li>
         <li>É proibido usar o serviço para enganar, difamar, burlar, constranger, assediar ou imitar alguém sem autorização, ou para criar conteúdo sexual, violento, que envolva menores ou ilegal.</li>
@@ -50,22 +63,22 @@ export default function Terms() {
         <li>Podemos recusar, remover ou comunicar às autoridades conteúdo que viole estes termos.</li>
       </ul>
 
-      <h2>7. Disponibilidade dos vídeos</h2>
+      <h2>8. Disponibilidade dos vídeos</h2>
       <p>
         Cada vídeo fica disponível na sua biblioteca durante 90 dias, até à data indicada no próprio vídeo. Depois é eliminado e deixa de estar acessível. Descarregue o que quiser guardar. As fotografias que envia são eliminadas mais cedo, como explicado na Política de Privacidade.
       </p>
 
-      <h2>8. Disponibilidade e responsabilidade</h2>
+      <h2>9. Disponibilidade e responsabilidade</h2>
       <ul>
         <li>O serviço depende de fornecedores externos e pode ter interrupções ou atrasos. O tempo habitual de um vídeo é de alguns minutos, sem garantia de prazo.</li>
         <li>O resultado de uma geração por IA pode variar em qualidade e semelhança. Não garantimos um resultado específico.</li>
         <li>Respondemos nos termos da lei. Nada nestes termos exclui nem limita direitos que a lei garante aos consumidores.</li>
       </ul>
 
-      <h2>9. Alterações</h2>
+      <h2>10. Alterações</h2>
       <p>Podemos atualizar estes termos. Avisamo-lo das alterações relevantes antes de entrarem em vigor. As compras já feitas mantêm as condições com que foram feitas.</p>
 
-      <h2>10. Reclamações e litígios</h2>
+      <h2>11. Reclamações e litígios</h2>
       <p>
         Pode contactar-nos em {site.contactEmail} ou reclamar no{" "}
         <a href={site.complaintsUrl} target="_blank" rel="noopener noreferrer">
