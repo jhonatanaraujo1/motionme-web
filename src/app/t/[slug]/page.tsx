@@ -304,7 +304,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
                   <strong>No vídeo do trend <span className="small tert">· Recomendado</span></strong>
                   <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
-                  <span className="small tert">Serve uma selfie de rosto de frente.{prices.PERSON_SWAP != null ? ` · ${priceTag(prices.PERSON_SWAP)}` : ""}</span>
+                  <span className="small tert">Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.{prices.PERSON_SWAP != null ? ` · ${priceTag(prices.PERSON_SWAP)}` : ""}</span>
                 </button>
                 <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
