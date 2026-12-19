@@ -314,6 +314,15 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </div>
             </section>
           )}
+          {tpl.supportsSwap !== true && (
+            <div className="alert warn" role="note">
+              <strong>Nesta trend, a sua cara ainda não entra no vídeo.</strong> A troca de pessoa não está disponível aqui: o vídeo sai com <b>a sua foto a fazer os movimentos</b>, no cenário da sua foto, e o vídeo original
+              não aparece. Se quer a sua cara <b>dentro do vídeo do trend</b>, escolha outra trend.{" "}
+              <Link href="/" className="link-btn">
+                Ver outras trends
+              </Link>
+            </div>
+          )}
           {!swapOn && !script.trim() && prices.MOTION_TRANSFER_STD != null && prices.MOTION_TRANSFER != null && (
             <section aria-labelledby="passo-qualidade">
               <h3 id="passo-qualidade">Qualidade</h3>
