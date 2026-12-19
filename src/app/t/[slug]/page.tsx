@@ -284,7 +284,14 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 Trocar de trend
               </Link>
             </p>
-            <p className="note">Esta é a pré-visualização original do trend. O seu vídeo será diferente: com a sua cara e o resultado do modo escolhido.</p>
+            {tpl.supportsSwap === true ? (
+              <p className="note">Esta é a pré-visualização original do trend. O seu vídeo será diferente: com a sua cara e o resultado do modo escolhido.</p>
+            ) : (
+              <p className="note">
+                Esta é a pré-visualização original do trend. No seu vídeo, <b>a sua foto ganha os movimentos deste vídeo, no cenário da sua foto</b>. O vídeo original e as pessoas dele não
+                aparecem.
+              </p>
+            )}
           </div>
         </div>
 
