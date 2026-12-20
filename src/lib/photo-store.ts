@@ -13,6 +13,8 @@ export interface Draft {
   slug: string;
   scenery: string;
   script: string;
+  /** Escolha de pessoa: a foto de cada pessoa do vídeo (quem não aparece fica como no original). */
+  slots?: { personId: string; blob: Blob; name: string }[];
   savedAt: number;
 }
 

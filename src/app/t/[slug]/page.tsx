@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Alert } from "@/components/Fields";
-import { PersonPicker } from "@/components/PersonPicker";
+import { PersonPicker, type SlotView } from "@/components/PersonPicker";
 import { PreviewVideo } from "@/components/PreviewVideo";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { useApp } from "@/context/app";
-import { createGeneration, createPreview, getCoinPackages, getFeatures, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
+import { createGeneration, createPreview, type CreateGenerationInput, getCoinPackages, getFeatures, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { coinsLabel, formatEur } from "@/lib/format";
@@ -21,7 +21,8 @@ import { useResource } from "@/lib/use-resource";
 
 type Phase = "idle" | "uploading" | "creating";
 const MODE_KEY = "mm_mode_";
-const PERSON_KEY = "mm_person_";
+/** Escolha de pessoa: o que está no espaço de foto de uma pessoa do vídeo (foto nova, ou a de um vídeo anterior). */
+type Slot = { photo: PreparedPhoto & { url: string } } | { reuse: string };
 
 export default function TrendPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -50,15 +51,24 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const [quality, setQuality] = useState<"max" | "normal">("max");
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
-  // Pessoa do vídeo escolhida (só quando o backend oferece a escolha). Sem escolha guardada, vale a primeira.
-  const [personId, setPersonId] = useState<string | null>(null);
+  // Escolha de pessoa (só quando o backend a oferece): uma foto por pessoa do vídeo, por id. Sem foto = fica como no original.
+  const [slots, setSlots] = useState<Record<string, Slot>>({});
+  const slotsRef = useRef(slots);
+  const slotUploads = useRef<Record<string, { blob: Blob; assetId: string }>>({});
+  // Depois de o utilizador mexer nos espaços, a foto do modo "Na minha foto" já não se copia para o primeiro.
+  const slotsTouched = useRef(false);
   const uploaded = useRef<{ blob: Blob; assetId: string; key: string } | null>(null);
 
-  // Como o modo, a pessoa sobrevive ao login e à ida ao Stripe: voltar com outra pessoa em silêncio trocaria o resultado.
-  function choosePerson(id: string) {
-    setPersonId(id);
-    writeSession(PERSON_KEY + slug, id);
-  }
+  useEffect(() => {
+    slotsRef.current = slots;
+  }, [slots]);
+  // Ao sair do ecrã, liberta as pré-visualizações que ainda estiverem abertas.
+  useEffect(
+    () => () => {
+      for (const s of Object.values(slotsRef.current)) if ("photo" in s) URL.revokeObjectURL(s.photo.url);
+    },
+    [],
+  );
 
   // O modo escolhido sobrevive ao login e à ida ao Stripe: voltar com o modo trocado em silêncio mudaria preço e resultado.
   function pickMode(m: "photo" | "video") {
@@ -76,8 +86,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     let live = true;
     (async () => {
       if (live && readSession(MODE_KEY + slug) === "photo") setMode("photo");
-      const savedPerson = readSession(PERSON_KEY + slug);
-      if (live && savedPerson) setPersonId(savedPerson);
       const reuse = readSession(REUSE_PHOTO_KEY);
       if (reuse) {
         writeSession(REUSE_PHOTO_KEY, null);
@@ -86,7 +94,12 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
       }
       const draft = await loadDraft(slug);
       if (draft && live) {
-        setPhoto({ blob: draft.blob, name: draft.name, url: URL.createObjectURL(draft.blob) });
+        if (draft.slots?.length) {
+          slotsTouched.current = true;
+          setSlots(Object.fromEntries(draft.slots.map((s) => [s.personId, { photo: { blob: s.blob, name: s.name, url: URL.createObjectURL(s.blob) } } as Slot])));
+        } else {
+          setPhoto({ blob: draft.blob, name: draft.name, url: URL.createObjectURL(draft.blob) });
+        }
         setScenery(draft.scenery);
         setScript(draft.script);
       }
@@ -100,12 +113,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     if (photo) URL.revokeObjectURL(photo.url);
   }, [photo]);
 
-  // Rascunho persistido (foto já reduzida + opções): sobrevive a recarregamentos, ao login e à ida ao Stripe.
-  useEffect(() => {
-    if (!photo) return;
-    const id = setTimeout(() => void saveDraft({ blob: photo.blob, name: photo.name, slug, scenery, script }), 400);
-    return () => clearTimeout(id);
-  }, [photo, scenery, script, slug]);
 
   async function onFile(file: File | undefined) {
     if (!file) return;
@@ -130,17 +137,78 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const canVideo = tpl?.supportsSwap === true || people.length > 0;
   const swapOn = mode === "video" && canVideo;
   const pickOn = swapOn && people.length > 0;
-  const person = pickOn ? (people.find((p) => p.id === personId) ?? people[0] ?? null) : null;
+  // Pessoas com foto (por ordem do vídeo) e o que mostrar em cada espaço.
+  const filled = pickOn ? people.filter((p) => slots[p.id] !== undefined) : [];
+  const slotViews: Record<string, SlotView> = {};
+  for (const p of people) {
+    const s = slots[p.id];
+    if (s) slotViews[p.id] = "photo" in s ? { kind: "photo", url: s.photo.url } : { kind: "reuse" };
+  }
   const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : script.trim() ? "MOTION_TRANSFER_SCRIPT" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
   const videoPrice = pickOn ? prices.CHARACTER_REPLACE : prices.PERSON_SWAP;
   const watermark = features.data?.watermark ?? null;
   const withScenery = !swapOn && scenery.trim().length > 0;
   const cost = costOf(prices, jobType, withScenery);
-  const hasPhoto = photo !== null || reuseAssetId !== null;
+  const hasPhoto = pickOn ? filled.length > 0 : photo !== null || reuseAssetId !== null;
   const busy = phase !== "idle";
 
+  /** O rascunho a guardar: as fotos por pessoa (escolha de pessoa) ou a foto única, mais as opções. Nada a guardar = null. */
+  function draftToSave(): Parameters<typeof saveDraft>[0] | null {
+    const fromSlots = Object.entries(slots).flatMap(([personId, s]) => ("photo" in s ? [{ personId, blob: s.photo.blob, name: s.photo.name }] : []));
+    const first = fromSlots[0];
+    if (pickOn && first) return { blob: first.blob, name: first.name, slug, scenery, script, slots: fromSlots };
+    if (photo) return { blob: photo.blob, name: photo.name, slug, scenery, script };
+    return null;
+  }
+
+  // Rascunho persistido (fotos já reduzidas + opções): sobrevive a recarregamentos, ao login e à ida ao Stripe.
+  useEffect(() => {
+    const d = draftToSave();
+    if (!d) return;
+    const id = setTimeout(() => void saveDraft(d), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo, slots, pickOn, scenery, script, slug]);
+
+  // Quem já tinha escolhido uma foto antes de ligar a escolha de pessoa (ou vem de "Refazer") não a perde: vai para a primeira pessoa.
+  const firstPersonId = people[0]?.id ?? null;
+  useEffect(() => {
+    if (!pickOn || !firstPersonId || slotsTouched.current || Object.keys(slots).length > 0) return;
+    if (photo) setSlots({ [firstPersonId]: { photo: { ...photo, url: URL.createObjectURL(photo.blob) } } });
+    else if (reuseAssetId) setSlots({ [firstPersonId]: { reuse: reuseAssetId } });
+  }, [pickOn, firstPersonId, photo, reuseAssetId, slots]);
+
+  async function onSlotFile(personId: string, file: File | undefined) {
+    if (!file) return;
+    setPhotoError(null);
+    setError(null);
+    try {
+      const prepared = await preparePhoto(file);
+      slotsTouched.current = true;
+      setSlots((cur) => {
+        const old = cur[personId];
+        if (old && "photo" in old) URL.revokeObjectURL(old.photo.url);
+        return { ...cur, [personId]: { photo: { ...prepared, url: URL.createObjectURL(prepared.blob) } } };
+      });
+    } catch (e) {
+      setPhotoError(e instanceof PhotoError ? e.message : "Não conseguimos ler esta foto. Use JPEG ou PNG.");
+    }
+  }
+
+  function clearSlot(personId: string) {
+    slotsTouched.current = true;
+    setSlots((cur) => {
+      const old = cur[personId];
+      if (old && "photo" in old) URL.revokeObjectURL(old.photo.url);
+      const { [personId]: _gone, ...rest } = cur;
+      void _gone;
+      return rest;
+    });
+  }
+
   async function savePhoto() {
-    if (photo) await saveDraft({ blob: photo.blob, name: photo.name, slug, scenery, script });
+    const d = draftToSave();
+    if (d) await saveDraft(d);
   }
 
   async function generate() {
@@ -167,30 +235,62 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     if (!(await app.ensureConsent())) return;
 
     try {
-      let assetId = reuseAssetId;
-      if (!assetId && photo) {
-        // "Na minha foto": o cenario da foto vira o do video, que e vertical 9:16 (Reels/TikTok). Na troca de pessoa a foto so da o rosto: nao se recorta.
-        const toSend = swapOn ? photo.blob : await cropToPortrait(photo.blob).catch(() => photo.blob);
-        const key = swapOn ? "swap" : "portrait";
-        if (uploaded.current?.blob === photo.blob && uploaded.current.key === key) {
-          assetId = uploaded.current.assetId;
-        } else {
+      let payload: CreateGenerationInput;
+      if (pickOn) {
+        // Uma foto por pessoa: sobe cada uma (so uma vez, mesmo que a criacao falhe e se repita) e manda os pares por ordem do video.
+        const pairs: { personId: string; assetId: string }[] = [];
+        for (const p of filled) {
+          const s = slots[p.id];
+          if (!s) continue;
+          if ("reuse" in s) {
+            pairs.push({ personId: p.id, assetId: s.reuse });
+            continue;
+          }
+          const cached = slotUploads.current[p.id];
+          if (cached && cached.blob === s.photo.blob) {
+            pairs.push({ personId: p.id, assetId: cached.assetId });
+            continue;
+          }
           setPhase("uploading");
-          const asset = await uploadPhoto(toSend, photo.name);
-          uploaded.current = { blob: photo.blob, assetId: asset.id, key };
-          assetId = asset.id;
+          const asset = await uploadPhoto(s.photo.blob, s.photo.name);
+          slotUploads.current[p.id] = { blob: s.photo.blob, assetId: asset.id };
+          pairs.push({ personId: p.id, assetId: asset.id });
         }
+        const [head, ...rest] = pairs;
+        if (!head) return;
+        payload = {
+          type: jobType,
+          photoAssetId: head.assetId,
+          templateId: tpl.id,
+          targetPersonId: head.personId,
+          morePeople: rest.length > 0 ? rest.map((q) => ({ personId: q.personId, photoAssetId: q.assetId })) : undefined,
+        };
+      } else {
+        let assetId = reuseAssetId;
+        if (!assetId && photo) {
+          // "Na minha foto": o cenario da foto vira o do video, que e vertical 9:16 (Reels/TikTok). Na troca de pessoa a foto so da o rosto: nao se recorta.
+          const toSend = swapOn ? photo.blob : await cropToPortrait(photo.blob).catch(() => photo.blob);
+          const key = swapOn ? "swap" : "portrait";
+          if (uploaded.current?.blob === photo.blob && uploaded.current.key === key) {
+            assetId = uploaded.current.assetId;
+          } else {
+            setPhase("uploading");
+            const asset = await uploadPhoto(toSend, photo.name);
+            uploaded.current = { blob: photo.blob, assetId: asset.id, key };
+            assetId = asset.id;
+          }
+        }
+        if (!assetId) return;
+        payload = {
+          type: jobType,
+          photoAssetId: assetId,
+          templateId: tpl.id,
+          sceneryPrompt: swapOn ? undefined : scenery.trim() || undefined,
+          script: swapOn ? undefined : script.trim() || undefined,
+        };
       }
-      if (!assetId) return;
       setPhase("creating");
-      await createGeneration({
-        type: jobType,
-        photoAssetId: assetId,
-        templateId: tpl.id,
-        sceneryPrompt: swapOn ? undefined : scenery.trim() || undefined,
-        script: swapOn ? undefined : script.trim() || undefined,
-        targetPersonId: pickOn && person ? person.id : undefined,
-      });
+      await createGeneration(payload);
       void clearDraft();
       void app.refreshBalance();
       app.toast("Vídeo na fila. Veja o estado em Os meus vídeos.");
@@ -231,10 +331,13 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     setError(null);
     try {
       if (!(await app.ensureConsent())) return;
-      let assetId = reuseAssetId;
-      if (!assetId && photo) {
+      // Com a escolha de pessoa ligada (e so uma pessoa) a foto esta no unico espaco; sem ela, e a foto do ecra.
+      const only = pickOn && firstPersonId ? slots[firstPersonId] : undefined;
+      let assetId = only ? ("reuse" in only ? only.reuse : null) : reuseAssetId;
+      const src = only ? ("photo" in only ? only.photo : null) : photo;
+      if (!assetId && src) {
         setPhase("uploading");
-        assetId = (await uploadPhoto(photo.blob, photo.name)).id;
+        assetId = (await uploadPhoto(src.blob, src.name)).id;
       }
       if (!assetId) return;
       setPhase("creating");
@@ -329,7 +432,13 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                   <strong>No vídeo do trend <span className="small tert">· Recomendado</span></strong>
                   {pickOn ? (
                     // Com a escolha de pessoa o resultado é uma troca de personagem: nao se promete a roupa (ainda nao medida).
-                    <span className="small">A sua cara entra <b>no vídeo original</b>, no lugar da pessoa que escolher. O cenário e os movimentos ficam iguais.</span>
+                    <span className="small">
+                      {people.length > 1 ? (
+                        <>A sua cara entra <b>no vídeo original</b>: dê uma foto a cada pessoa que quer trocar. O cenário e os movimentos ficam iguais.</>
+                      ) : (
+                        <>A sua cara entra <b>no vídeo original</b>, no lugar desta pessoa. O cenário e os movimentos ficam iguais.</>
+                      )}
+                    </span>
                   ) : (
                     <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
                   )}
@@ -369,55 +478,45 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </div>
             </section>
           )}
-          <section aria-label="A sua foto">
-            {(() => {
-              const slot =
-                reuseAssetId && !photo ? (
-                  <div className="alert info">
-                    A usar a foto do vídeo anterior.{" "}
-                    <button type="button" className="link-btn" onClick={() => setReuseAssetId(null)}>
-                      Escolher outra
-                    </button>
-                  </div>
+          <section aria-label={pickOn ? "As suas fotos" : "A sua foto"}>
+            {pickOn ? (
+              <PersonPicker people={people} max={Math.max(1, tpl?.maxPeople ?? 1)} slots={slotViews} onFile={(id, f) => void onSlotFile(id, f)} onClear={clearSlot} disabled={busy} />
+            ) : reuseAssetId && !photo ? (
+              <div className="alert info">
+                A usar a foto do vídeo anterior.{" "}
+                <button type="button" className="link-btn" onClick={() => setReuseAssetId(null)}>
+                  Escolher outra
+                </button>
+              </div>
+            ) : (
+              <label
+                className={`drop${over ? " over" : ""}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setOver(true);
+                }}
+                onDragLeave={() => setOver(false)}
+                onDrop={onDrop}
+              >
+                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="Escolher foto" />
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo.url} alt="Pré-visualização da foto escolhida" className={swapOn ? undefined : "portrait"} />
                 ) : (
-                  <label
-                    className={`drop${pickOn ? " slot" : ""}${over ? " over" : ""}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setOver(true);
-                    }}
-                    onDragLeave={() => setOver(false)}
-                    onDrop={onDrop}
-                  >
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={(e) => void onFile(e.target.files?.[0])} aria-label={pickOn && person ? `Escolher a sua foto para ${person.label}` : "Escolher foto"} />
-                    {photo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={photo.url} alt="Pré-visualização da foto escolhida" className={swapOn ? undefined : "portrait"} />
-                    ) : (
-                      <span className="drop-empty">
-                        <span className="btn cta">{pickOn ? "+ A sua foto" : "Escolher foto"}</span>
-                        {!pickOn && (
-                          <span className="muted small">{swapOn ? "Toque para escolher uma foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara." : "Toque para escolher uma foto. Só uma pessoa, boa luz, sem nada a tapar o corpo."}</span>
-                        )}
-                      </span>
-                    )}
-                  </label>
-                );
-              return pickOn && person ? (
-                <PersonPicker people={people} selectedId={person.id} onSelect={choosePerson} disabled={busy}>
-                  {slot}
-                </PersonPicker>
-              ) : (
-                slot
-              );
-            })()}
-            {pickOn && !photo && !reuseAssetId && <p className="note">Toque no quadrado para escolher a sua foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara.</p>}
+                  <span className="drop-empty">
+                    <span className="btn cta">Escolher foto</span>
+                    <span className="muted small">{swapOn ? "Toque para escolher uma foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara." : "Toque para escolher uma foto. Só uma pessoa, boa luz, sem nada a tapar o corpo."}</span>
+                  </span>
+                )}
+              </label>
+            )}
+            {pickOn && filled.length === 0 && <p className="note">Toque num quadrado para escolher a foto. Rosto de frente, boa luz, só uma pessoa em cada foto, sem óculos de sol nem nada a tapar a cara.</p>}
             {photoError && (
               <p className="err" role="alert">
                 {photoError}
               </p>
             )}
-            {!photo && (
+            {!(pickOn ? filled.length > 0 : photo) && (
               <details className="guide">
                 <summary>Que foto serve?</summary>
                 <ul>
@@ -430,7 +529,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 </ul>
               </details>
             )}
-            <p className="note">{photo ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
+            <p className="note">{(pickOn ? filled.length > 0 : photo) ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
           </section>
 
           {!swapOn && (<section className="box" aria-labelledby="passo-opcoes">

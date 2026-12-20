@@ -16,6 +16,8 @@ export interface TemplateView {
    * ligada no backend; vazio/ausente = o ecrã é o de sempre.
    */
   people?: PersonView[];
+  /** Quantas dessas pessoas se podem trocar de uma vez, cada uma com a sua foto (0/ausente = sem escolha de pessoa). */
+  maxPeople?: number;
 }
 
 /** Uma pessoa do vídeo do trend. `thumbUrl` é um caminho do nosso próprio site (/pessoas/….jpg). */

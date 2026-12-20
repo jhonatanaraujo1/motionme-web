@@ -49,6 +49,8 @@ export interface CreateGenerationInput {
   script?: string;
   /** Qual pessoa do vídeo do trend passa a ser o cliente (só CHARACTER_REPLACE). */
   targetPersonId?: string;
+  /** As outras pessoas do mesmo vídeo, cada uma com a sua foto (só CHARACTER_REPLACE). */
+  morePeople?: { personId: string; photoAssetId: string }[];
 }
 export const createGeneration = (input: CreateGenerationInput) => api<JobView>("/generations", { method: "POST", json: input });
 export const listGenerations = (limit = 50, signal?: AbortSignal) => api<JobView[]>(`/generations?limit=${limit}`, { signal });
