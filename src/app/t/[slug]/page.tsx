@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Alert } from "@/components/Fields";
+import { PersonPicker } from "@/components/PersonPicker";
 import { PreviewVideo } from "@/components/PreviewVideo";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { useApp } from "@/context/app";
-import { createGeneration, createPreview, getCoinPackages, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
+import { createGeneration, createPreview, getCoinPackages, getFeatures, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { coinsLabel, formatEur } from "@/lib/format";
@@ -20,6 +21,7 @@ import { useResource } from "@/lib/use-resource";
 
 type Phase = "idle" | "uploading" | "creating";
 const MODE_KEY = "mm_mode_";
+const PERSON_KEY = "mm_person_";
 
 export default function TrendPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -31,6 +33,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const pricing = useResource(() => getPricing(), []);
   const packs = useResource(() => getCoinPackages(), []);
   const previewStatus = useResource((s) => getPreviewStatus(s), [status], status === "authed");
+  // Só para o texto da marca de água ser verdadeiro (ALL/PREVIEW/OFF). Se falhar, não se promete nada sobre a marca.
+  const features = useResource((s) => getFeatures(s), []);
   const tpl = templates.data?.find((t) => t.slug === slug) ?? null;
 
   const [photo, setPhoto] = useState<(PreparedPhoto & { url: string }) | null>(null);
@@ -46,7 +50,15 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const [quality, setQuality] = useState<"max" | "normal">("max");
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
+  // Pessoa do vídeo escolhida (só quando o backend oferece a escolha). Sem escolha guardada, vale a primeira.
+  const [personId, setPersonId] = useState<string | null>(null);
   const uploaded = useRef<{ blob: Blob; assetId: string; key: string } | null>(null);
+
+  // Como o modo, a pessoa sobrevive ao login e à ida ao Stripe: voltar com outra pessoa em silêncio trocaria o resultado.
+  function choosePerson(id: string) {
+    setPersonId(id);
+    writeSession(PERSON_KEY + slug, id);
+  }
 
   // O modo escolhido sobrevive ao login e à ida ao Stripe: voltar com o modo trocado em silêncio mudaria preço e resultado.
   function pickMode(m: "photo" | "video") {
@@ -64,6 +76,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     let live = true;
     (async () => {
       if (live && readSession(MODE_KEY + slug) === "photo") setMode("photo");
+      const savedPerson = readSession(PERSON_KEY + slug);
+      if (live && savedPerson) setPersonId(savedPerson);
       const reuse = readSession(REUSE_PHOTO_KEY);
       if (reuse) {
         writeSession(REUSE_PHOTO_KEY, null);
@@ -111,8 +125,15 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   }
 
   const prices = useMemo(() => Object.fromEntries((pricing.data ?? []).map((l) => [l.jobType, l.coins])), [pricing.data]);
-  const swapOn = mode === "video" && tpl?.supportsSwap === true;
-  const jobType = swapOn ? "PERSON_SWAP" : script.trim() ? "MOTION_TRANSFER_SCRIPT" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
+  // "No vídeo do trend" existe quando a trend suporta a troca OU quando o backend lista as pessoas dela (escolha de pessoa ligada).
+  const people = tpl?.people ?? [];
+  const canVideo = tpl?.supportsSwap === true || people.length > 0;
+  const swapOn = mode === "video" && canVideo;
+  const pickOn = swapOn && people.length > 0;
+  const person = pickOn ? (people.find((p) => p.id === personId) ?? people[0] ?? null) : null;
+  const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : script.trim() ? "MOTION_TRANSFER_SCRIPT" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
+  const videoPrice = pickOn ? prices.CHARACTER_REPLACE : prices.PERSON_SWAP;
+  const watermark = features.data?.watermark ?? null;
   const withScenery = !swapOn && scenery.trim().length > 0;
   const cost = costOf(prices, jobType, withScenery);
   const hasPhoto = photo !== null || reuseAssetId !== null;
@@ -168,6 +189,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         templateId: tpl.id,
         sceneryPrompt: swapOn ? undefined : scenery.trim() || undefined,
         script: swapOn ? undefined : script.trim() || undefined,
+        targetPersonId: pickOn && person ? person.id : undefined,
       });
       void clearDraft();
       void app.refreshBalance();
@@ -200,7 +222,9 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   }
 
   // Prévia grátis: só na troca de pessoa (modelo mais barato), 1 por conta, com teto diário. O backend decide; aqui só se oferece.
-  const previewOn = swapOn && status === "authed" && previewStatus.data?.available === true && hasPhoto;
+  // A prévia troca "a" pessoa do vídeo sem escolha: com várias pessoas para escolher não serviria a escolha feita, por isso só se oferece com uma.
+  const previewOn =
+    swapOn && tpl?.supportsSwap === true && (!pickOn || people.length === 1) && status === "authed" && previewStatus.data?.available === true && hasPhoto;
   async function tryPreview() {
     if (!tpl || busy || inFlight.current) return;
     inFlight.current = true;
@@ -285,7 +309,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 Trocar de trend
               </Link>
             </p>
-            {tpl.supportsSwap === true ? (
+            {canVideo ? (
               <p className="note">Esta é a pré-visualização original do trend. O seu vídeo será diferente: com a sua cara e o resultado do modo escolhido.</p>
             ) : (
               <p className="note">
@@ -297,14 +321,19 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         </div>
 
         <div className="steps">
-          {tpl.supportsSwap === true && (
+          {canVideo && (
             <section aria-labelledby="passo-modo">
               <h3 id="passo-modo">Como quer o vídeo?</h3>
               <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
                 <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
                   <strong>No vídeo do trend <span className="small tert">· Recomendado</span></strong>
-                  <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
-                  <span className="small tert">Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.{prices.PERSON_SWAP != null ? ` · ${priceTag(prices.PERSON_SWAP)}` : ""}</span>
+                  {pickOn ? (
+                    // Com a escolha de pessoa o resultado é uma troca de personagem: nao se promete a roupa (ainda nao medida).
+                    <span className="small">A sua cara entra <b>no vídeo original</b>, no lugar da pessoa que escolher. O cenário e os movimentos ficam iguais.</span>
+                  ) : (
+                    <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
+                  )}
+                  <span className="small tert">Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.{videoPrice != null ? ` · ${priceTag(videoPrice)}` : ""}</span>
                 </button>
                 <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
@@ -314,7 +343,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </div>
             </section>
           )}
-          {tpl.supportsSwap !== true && (
+          {!canVideo && (
             <div className="alert warn" role="note">
               <strong>Nesta trend, a sua cara ainda não entra no vídeo.</strong> A troca de pessoa não está disponível aqui: o vídeo sai com <b>a sua foto a fazer os movimentos</b>, no cenário da sua foto, e o vídeo original
               não aparece. Se quer a sua cara <b>dentro do vídeo do trend</b>, escolha outra trend.{" "}
@@ -341,35 +370,48 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
             </section>
           )}
           <section aria-label="A sua foto">
-            {reuseAssetId && !photo ? (
-              <div className="alert info">
-                A usar a foto do vídeo anterior.{" "}
-                <button type="button" className="link-btn" onClick={() => setReuseAssetId(null)}>
-                  Escolher outra
-                </button>
-              </div>
-            ) : (
-              <label
-                className={`drop${over ? " over" : ""}`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setOver(true);
-                }}
-                onDragLeave={() => setOver(false)}
-                onDrop={onDrop}
-              >
-                <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={(e) => void onFile(e.target.files?.[0])} aria-label="Escolher foto" />
-                {photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photo.url} alt="Pré-visualização da foto escolhida" className={swapOn ? undefined : "portrait"} />
+            {(() => {
+              const slot =
+                reuseAssetId && !photo ? (
+                  <div className="alert info">
+                    A usar a foto do vídeo anterior.{" "}
+                    <button type="button" className="link-btn" onClick={() => setReuseAssetId(null)}>
+                      Escolher outra
+                    </button>
+                  </div>
                 ) : (
-                  <span className="drop-empty">
-                    <span className="btn cta">Escolher foto</span>
-                    <span className="muted small">{swapOn ? "Toque para escolher uma foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara." : "Toque para escolher uma foto. Só uma pessoa, boa luz, sem nada a tapar o corpo."}</span>
-                  </span>
-                )}
-              </label>
-            )}
+                  <label
+                    className={`drop${pickOn ? " slot" : ""}${over ? " over" : ""}`}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setOver(true);
+                    }}
+                    onDragLeave={() => setOver(false)}
+                    onDrop={onDrop}
+                  >
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={(e) => void onFile(e.target.files?.[0])} aria-label={pickOn && person ? `Escolher a sua foto para ${person.label}` : "Escolher foto"} />
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo.url} alt="Pré-visualização da foto escolhida" className={swapOn ? undefined : "portrait"} />
+                    ) : (
+                      <span className="drop-empty">
+                        <span className="btn cta">{pickOn ? "+ A sua foto" : "Escolher foto"}</span>
+                        {!pickOn && (
+                          <span className="muted small">{swapOn ? "Toque para escolher uma foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara." : "Toque para escolher uma foto. Só uma pessoa, boa luz, sem nada a tapar o corpo."}</span>
+                        )}
+                      </span>
+                    )}
+                  </label>
+                );
+              return pickOn && person ? (
+                <PersonPicker people={people} selectedId={person.id} onSelect={choosePerson} disabled={busy}>
+                  {slot}
+                </PersonPicker>
+              ) : (
+                slot
+              );
+            })()}
+            {pickOn && !photo && !reuseAssetId && <p className="note">Toque no quadrado para escolher a sua foto. Rosto de frente, boa luz, só uma pessoa, sem óculos de sol nem nada a tapar a cara.</p>}
             {photoError && (
               <p className="err" role="alert">
                 {photoError}
@@ -413,6 +455,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               <textarea id="script" className="field" value={script} maxLength={2000} onChange={(e) => setScript(e.target.value)} />
             </details>
           </section>)}
+          {watermark === "ALL" && <p className="note">Os vídeos levam a marca MotionMe no canto. Ao descarregar, o ficheiro mantém a marca.</p>}
           {error && <Alert kind="err">{error}</Alert>}
         </div>
       </div>
@@ -432,7 +475,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           </button>
           {previewOn && (
             <button type="button" className="link-btn block-link" disabled={busy} onClick={() => void tryPreview()}>
-              Experimentar grátis · 1 por conta
+              Experimentar grátis · 1 por conta{watermark === "ALL" || watermark === "PREVIEW" ? " · com marca MotionMe" : ""}
             </button>
           )}
           <p className="trust">Se falhar, não paga · IVA incluído · As suas fotos e vídeos são privados.</p>

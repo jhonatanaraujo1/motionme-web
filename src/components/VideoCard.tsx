@@ -16,7 +16,9 @@ const STEPS = ["Enviado", "Na fila", "A gerar", "Pronto"];
 
 export function VideoCard({ job, template, cost }: { job: JobView; template: TemplateView | undefined; cost: number | null }) {
   const router = useRouter();
-  const expired = job.expired || (job.status === "SUCCEEDED" && !job.resultUrl);
+  // "A finalizar": pronto no fornecedor, a receber a marca. Ainda sem link, mas NAO expirado (e nao se oferece "Refazer").
+  const finalizing = job.finalizing === true && job.status === "SUCCEEDED" && !job.expired;
+  const expired = !finalizing && (job.expired || (job.status === "SUCCEEDED" && !job.resultUrl));
   const left = job.expiresAt ? daysUntil(job.expiresAt) : null;
   const soon = job.status === "SUCCEEDED" && !expired && left !== null && left <= 7;
   const title = template?.title ?? "Vídeo";
@@ -30,7 +32,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
   const step = job.status === "PENDING" ? 1 : 2;
 
   return (
-    <article className="card" aria-label={`${title}: ${statusText(job, expired)}`}>
+    <article className="card" aria-label={`${title}: ${finalizing ? "a finalizar" : statusText(job, expired)}`}>
       <div className={`thumb${expired ? " expired" : ""}${template?.landscapePreview ? " contain" : ""}`}>
         {job.status === "SUCCEEDED" && !expired && isHttpsUrl(job.resultUrl) ? (
           <video src={job.resultUrl} controls playsInline preload="metadata" aria-label={`Vídeo gerado por IA: ${title}`} />
@@ -54,7 +56,19 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
           </>
         )}
 
-        {job.status === "SUCCEEDED" && !expired && (
+        {finalizing && (
+          <>
+            <span className="badge gen">A finalizar</span>
+            <div className="prog" aria-hidden="true">
+              {STEPS.map((s, i) => (
+                <i key={s} className={i < 3 ? "on" : "cur"} />
+              ))}
+            </div>
+            <span className="small muted">O vídeo já está gerado. Estamos a prepará-lo (marca MotionMe). Demora poucos segundos: atualize a página.</span>
+          </>
+        )}
+
+        {job.status === "SUCCEEDED" && !expired && !finalizing && (
           <>
             <span className="badge ok">Pronto</span>
             {job.expiresAt && <span className="small muted">Disponível até {formatDate(job.expiresAt)}</span>}

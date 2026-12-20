@@ -18,7 +18,8 @@ const FILTERS: Array<[Filter, string]> = [
   ["falhou", "Falhou"],
 ];
 
-const isActive = (j: JobView) => j.status === "PENDING" || j.status === "PROCESSING";
+// "A finalizar" (pronto no fornecedor, a receber a marca) conta como ativo: a lista continua a atualizar até haver link.
+const isActive = (j: JobView) => j.status === "PENDING" || j.status === "PROCESSING" || (j.status === "SUCCEEDED" && j.finalizing === true);
 
 export default function VideosPage() {
   const { status, openLogin, refreshBalance } = useApp();
@@ -64,7 +65,7 @@ export default function VideosPage() {
   const baseCost = pricing.data?.find((p) => p.jobType === "MOTION_TRANSFER")?.coins ?? null;
 
   const shown = (list ?? []).filter((j) => {
-    if (filter === "prontos") return j.status === "SUCCEEDED" && !j.expired;
+    if (filter === "prontos") return j.status === "SUCCEEDED" && !j.expired && !j.finalizing;
     if (filter === "a-gerar") return isActive(j);
     if (filter === "falhou") return j.status === "FAILED";
     return true;

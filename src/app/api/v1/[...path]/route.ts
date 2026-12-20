@@ -21,6 +21,7 @@ const RULES: Rule[] = [
   { method: "GET", pattern: /^templates$/, cache: true },
   { method: "GET", pattern: /^coin-packages$/, cache: true },
   { method: "GET", pattern: /^pricing$/, cache: true },
+  { method: "GET", pattern: /^features$/, cache: true },
   { method: "POST", pattern: /^auth\/(register|forgot-password|reset-password|resend-verification|verify-email)$/ },
   { method: "GET", pattern: /^consent$/ },
   { method: "POST", pattern: /^consent$/ },

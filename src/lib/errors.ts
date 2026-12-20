@@ -69,6 +69,8 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
   }
   if (code === "INSUFFICIENT_COINS" || status === 402) return "Não tem moedas suficientes para este vídeo.";
   if (code === "CONSENT_REQUIRED") return "Antes de gerar, precisa de aceitar o consentimento.";
+  if (code === "PERSON_PICK_NOT_AVAILABLE") return "A escolha da pessoa não está disponível neste momento. Recarregue a página e tente de novo. Não foi cobrado nada.";
+  if (code === "PERSON_NOT_FOUND") return "Essa pessoa já não faz parte deste trend. Escolha outra. Não foi cobrado nada.";
   if (code === "PAYLOAD_TOO_LARGE" || status === 413) return "O ficheiro é demasiado grande. Use uma foto mais leve.";
   if (code === "IDEMPOTENCY_CONFLICT" || code === "CONFLICT") return "Esta operação já foi registada ou está em curso.";
   if (code === "FORBIDDEN_ORIGIN") return "Pedido recusado por segurança. Recarregue a página.";

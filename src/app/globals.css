@@ -260,6 +260,23 @@ body:has(.flow-screen) .cookie{bottom:calc(8px + var(--safe-b))}
 .mode-card:focus-visible { outline: 2px solid var(--a500); outline-offset: 2px; }
 .drop img.portrait{aspect-ratio:9/16;object-fit:cover;max-height:320px;width:auto}
 
+/* Escolha da pessoa do vídeo (cara do vídeo -> lugar da foto do cliente) */
+.people{margin-top:8px}
+.people-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}
+.person{display:grid;grid-template-columns:minmax(96px,116px) 24px 1fr;align-items:center;gap:8px;padding:12px;border:2px solid var(--n700);border-radius:16px;background:var(--n900);transition:border-color 150ms var(--ease),box-shadow 150ms var(--ease)}
+.person.on{border-color:var(--a500);box-shadow:0 0 0 3px color-mix(in srgb,var(--a500) 22%,transparent)}
+.person-face{display:grid;gap:6px;justify-items:center;text-align:center;background:none;border:0;color:inherit;font:inherit;cursor:pointer;min-height:44px;padding:0}
+button.person-face:focus-visible{outline:2px solid var(--a500);outline-offset:4px;border-radius:12px}
+.person-face img,.person-ph{width:96px;height:96px;border-radius:14px;object-fit:cover;background:var(--n800);display:block}
+.person:not(.on) .person-face img{opacity:.7}
+.person-arrow{color:var(--tx3);font-size:22px;text-align:center}
+.person-slot{display:grid;justify-items:start;align-content:center;gap:6px;min-height:44px}
+.person-off{display:grid;gap:6px}
+.drop.slot{min-height:0;width:120px;height:120px;padding:6px}
+.drop.slot img{width:100%;height:108px;max-height:108px;object-fit:cover}
+.drop.slot .drop-empty{gap:4px}
+.drop.slot .btn{min-height:44px;padding:0 14px}
+
 /* ---- Pronto para publicar ---- */
 .pub{max-width:960px;margin:0 auto;padding:24px 16px 48px}
 .pub h1{margin:8px 0}

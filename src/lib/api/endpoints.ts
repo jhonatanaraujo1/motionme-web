@@ -1,12 +1,14 @@
 import { api } from "./client";
 import type {
-  AssetView, CoinPackage, ConsentStatus, ExportView, JobType, JobView, LedgerEntry, PaymentView, PriceLine, Profile, RegisterPayload, TemplateView,
+  AssetView, CoinPackage, ConsentStatus, ExportView, FeaturesView, JobType, JobView, LedgerEntry, PaymentView, PriceLine, Profile, RegisterPayload, TemplateView,
 } from "./types";
 
 export const getTemplates = (signal?: AbortSignal) => api<TemplateView[]>("/templates?limit=100", { auth: false, signal });
 /** /coin-packages e /pricing são públicos: custo e pacotes visíveis sem conta (e cacheáveis no CDN). */
 export const getCoinPackages = (signal?: AbortSignal) => api<CoinPackage[]>("/coin-packages", { auth: false, signal });
 export const getPricing = (signal?: AbortSignal) => api<PriceLine[]>("/pricing", { auth: false, signal });
+/** Público e sem dados do utilizador (cacheável): diz se os vídeos levam marca de água, para o texto do ecrã ser verdadeiro. */
+export const getFeatures = (signal?: AbortSignal) => api<FeaturesView>("/features", { auth: false, signal });
 
 export const register = (p: RegisterPayload) => api<{ message: string; autoVerified?: boolean }>("/auth/register", { method: "POST", json: p, auth: false });
 export const resendVerification = (email: string) => api<{ message: string }>("/auth/resend-verification", { method: "POST", json: { email }, auth: false });
@@ -45,6 +47,8 @@ export interface CreateGenerationInput {
   templateId: string;
   sceneryPrompt?: string;
   script?: string;
+  /** Qual pessoa do vídeo do trend passa a ser o cliente (só CHARACTER_REPLACE). */
+  targetPersonId?: string;
 }
 export const createGeneration = (input: CreateGenerationInput) => api<JobView>("/generations", { method: "POST", json: input });
 export const listGenerations = (limit = 50, signal?: AbortSignal) => api<JobView[]>(`/generations?limit=${limit}`, { signal });

@@ -11,6 +11,24 @@ export interface TemplateView {
   supportsSwap?: boolean;
   /** true = o vídeo de pré-visualização é horizontal (16:9): o cartão desenha-se deitado, sem barras pretas. */
   landscapePreview?: boolean;
+  /**
+   * Quem aparece no vídeo e pode ser substituído (cada um com a sua cara). Só vem preenchido quando a escolha de pessoa está
+   * ligada no backend; vazio/ausente = o ecrã é o de sempre.
+   */
+  people?: PersonView[];
+}
+
+/** Uma pessoa do vídeo do trend. `thumbUrl` é um caminho do nosso próprio site (/pessoas/….jpg). */
+export interface PersonView {
+  id: string;
+  position: number;
+  label: string;
+  thumbUrl: string;
+}
+
+/** O que o ecrã precisa de saber para não prometer o que o produto não faz. `watermark`: ALL, PREVIEW ou OFF. */
+export interface FeaturesView {
+  watermark: "ALL" | "PREVIEW" | "OFF";
 }
 
 export interface CoinPackage {
@@ -27,7 +45,7 @@ export interface PriceLine {
 }
 
 export type JobStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED";
-export type JobType = "MOTION_TRANSFER" | "MOTION_TRANSFER_SCRIPT" | "PERSON_SWAP" | "MOTION_TRANSFER_STD";
+export type JobType = "MOTION_TRANSFER" | "MOTION_TRANSFER_SCRIPT" | "PERSON_SWAP" | "MOTION_TRANSFER_STD" | "CHARACTER_REPLACE";
 
 export interface JobView {
   id: string;
@@ -41,6 +59,8 @@ export interface JobView {
   createdAt: string;
   expiresAt: string | null;
   expired: boolean;
+  /** true = o vídeo já saiu do fornecedor e está a receber a marca MotionMe (segundos): ainda sem link, mas não está expirado. */
+  finalizing?: boolean;
 }
 
 export interface AssetView {
