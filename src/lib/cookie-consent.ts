@@ -1,11 +1,11 @@
 import { readPref, writePref } from "@/lib/storage";
 
 /**
- * Consentimento de cookies. Hoje o site só usa cookies ESSENCIAIS (sessão httpOnly) e nenhum analytics.
- * Qualquer ferramenta de medição futura TEM de ser carregada só se analyticsAllowed() for true.
+ * Consentimento de cookies. "essential" = só a sessão; "all" = também medição de publicidade (lib/ads.ts).
+ * Qualquer ferramenta de medição TEM de ser carregada só se analyticsAllowed() for true.
  */
 export type CookieChoice = "all" | "essential";
-const KEY = "mm_cookie_consent_v1";
+const KEY = "mm_cookie_consent_v2";
 const EVENT = "mm:cookie-consent";
 
 export function getCookieChoice(): CookieChoice | null {

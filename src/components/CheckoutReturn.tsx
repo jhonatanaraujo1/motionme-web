@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert } from "@/components/Fields";
 import { BALANCE_BEFORE_KEY, PURCHASE_AT_KEY, RETURN_PATH_KEY } from "@/components/PurchaseSheet";
 import { useApp } from "@/context/app";
+import { confirmPurchase } from "@/lib/ads";
 import { getPayments, getWallet } from "@/lib/api/endpoints";
 import { isInternalPath } from "@/lib/safe-redirect";
 import { readSession, writeSession } from "@/lib/storage";
@@ -72,6 +73,7 @@ export function CheckoutReturn() {
           const mine = recent.filter((p) => Date.parse(p.createdAt) >= since);
           const paid = mine.some((p) => p.status === "PAID");
           if (paid || w.balance > baseline) {
+            if (paid) confirmPurchase();
             await refreshBalance();
             setPendingPayment(false);
             setPhase("done");

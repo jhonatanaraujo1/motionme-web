@@ -23,7 +23,7 @@ export function CookieBanner() {
   return (
     <div className="cookie" role="region" aria-label="Cookies">
       <span>
-        Cookies essenciais. Medição só com a sua escolha.
+        Cookies essenciais. Medição e publicidade só se aceitar.
       </span>
       <span className="btns">
         <button type="button" className="btn sec sm" onClick={() => pick("essential")}>

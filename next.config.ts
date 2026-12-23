@@ -9,17 +9,25 @@ const httpsSite = (process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://"
  * scripts inline do Next sem nonce; 'unsafe-eval' só em desenvolvimento (React refresh). Tudo o resto é fechado.
  * Pagamento: a navegação para checkout.stripe.com é top-level (location), não precisa de frame-src/connect-src.
  */
+// Meta e Google só entram na CSP quando há um ID de anúncios configurado.
+const adsOn = Boolean(process.env.NEXT_PUBLIC_META_PIXEL_ID || process.env.NEXT_PUBLIC_GOOGLE_ADS_ID);
+const adsScripts = adsOn ? " https://connect.facebook.net https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net" : "";
+const adsConnect = adsOn
+  ? " https://www.facebook.com https://connect.facebook.net https://www.google.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net"
+  : "";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${adsScripts}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https:${isDev ? " http://localhost:8333" : ""}`,
   `media-src 'self' blob: https:${isDev ? " http://localhost:8333" : ""}`,
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}${adsConnect}`,
+  ...(adsOn ? ["frame-src 'self' https://td.doubleclick.net https://www.facebook.com"] : []),
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  `form-action 'self'${adsOn ? " https://www.facebook.com" : ""}`,
   "frame-ancestors 'none'",
   "worker-src 'self' blob:",
   ...(!isDev && httpsSite ? ["upgrade-insecure-requests"] : []),

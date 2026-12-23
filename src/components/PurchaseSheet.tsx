@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Alert, Check } from "@/components/Fields";
 import { Sheet } from "@/components/Sheet";
+import { startCheckout } from "@/lib/ads";
 import { checkout, getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import type { CoinPackage } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
@@ -66,6 +67,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       writeSession(RETURN_PATH_KEY, window.location.pathname);
       writeSession(BALANCE_BEFORE_KEY, String(balance ?? 0));
       writeSession(PURCHASE_AT_KEY, nowMs());
+      startCheckout(chosen.code, chosen.priceCents, chosen.currency);
       await options.beforeRedirect?.();
       window.location.assign(url);
     } catch (err) {

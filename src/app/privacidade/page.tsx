@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Política de Privacidade" };
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Política de Privacidade" updated="16 de dezembro de 2026">
+    <LegalLayout title="Política de Privacidade" updated="23 de dezembro de 2026">
       <h2>1. Responsável pelo tratamento</h2>
       <p>
         {site.legalName}, NIF {site.legalNif}, {site.legalAddress}. Contacto para questões de privacidade: {site.contactEmail}.
@@ -42,6 +42,9 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Stripe:</strong> processamento de pagamentos.
+        </li>
+        <li>
+          <strong>Meta e Google:</strong> só se aceitar os cookies de publicidade, recebem as visitas às páginas de venda, a criação de conta e o valor das compras. Base: consentimento, que pode retirar em Cookies.
         </li>
         <li>
           <strong>Resend:</strong> envio dos emails do serviço (confirmação de conta, recuperação de palavra-passe, confirmação de compra).

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Check, Field, PasswordField } from "@/components/Fields";
 import { useApp } from "@/context/app";
+import { trackSignup } from "@/lib/ads";
 import { register, resendVerification } from "@/lib/api/endpoints";
 import { fieldMessages, messageFor } from "@/lib/errors";
 import { maskNif, nifError } from "@/lib/validation/nif";
@@ -61,6 +62,7 @@ export default function RegisterPage() {
         adultDeclared: true,
         marketingOptIn: marketing,
       });
+      trackSignup();
       setAutoVerified(res.autoVerified === true);
       setDone(true);
     } catch (err) {

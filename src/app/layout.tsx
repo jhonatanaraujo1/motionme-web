@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { AdsTracker } from "@/components/AdsTracker";
 import { CheckoutReturn } from "@/components/CheckoutReturn";
 import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </main>
           <Footer />
           <CookieBanner />
+          <AdsTracker />
         </AppProvider>
       </body>
     </html>
