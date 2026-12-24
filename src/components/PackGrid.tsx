@@ -9,10 +9,16 @@ import { leftoverCoins, perVideoCents, videosIn, videosLabel } from "@/lib/prici
  * Lista de pacotes (landing e /precos). Cada cartão é um botão: abre a compra com aquele pacote
  * (ou o login). Os números vêm do backend; aqui é só apresentação.
  */
-export function PackGrid({ packs, baseCost }: { packs: CoinPackage[]; baseCost: number | null }) {
+export function PackGrid({ packs, baseCost, trendCost }: { packs: CoinPackage[]; baseCost: number | null; trendCost?: number | null }) {
   const { status, openLogin, openPurchase } = useApp();
   const sorted = [...packs].sort((a, b) => a.coins - b.coins);
   return (
+    <>
+    {baseCost && trendCost && trendCost > baseCost ? (
+      <p className="small muted">
+        Contagem para um vídeo na sua foto ({coinsLabel(baseCost)}). No vídeo do trend, escolhendo a pessoa, custa {coinsLabel(trendCost)}.
+      </p>
+    ) : null}
     <div className="packs wide">
       {sorted.map((p) => {
         const left = baseCost ? leftoverCoins(p.coins, baseCost) : 0;
@@ -38,5 +44,6 @@ export function PackGrid({ packs, baseCost }: { packs: CoinPackage[]; baseCost: 
         );
       })}
     </div>
+    </>
   );
 }

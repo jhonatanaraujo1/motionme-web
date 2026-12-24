@@ -12,7 +12,7 @@ import { createGeneration, createPreview, type CreateGenerationInput, getCoinPac
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { coinsLabel, formatEur } from "@/lib/format";
-import { entryPack, perVideoCents } from "@/lib/pricing";
+import { coveringPack, entryPack, perVideoCents } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
@@ -224,7 +224,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
       fresh = Object.fromEntries(lines.map((l) => [l.jobType, l.coins]));
       const need = costOf(fresh, jobType, withScenery);
       if (need !== null && bal !== null && bal < need) {
-        app.openPurchase({ missing: need - bal, beforeRedirect: savePhoto });
+        app.openPurchase({ missing: need - bal, cost: need, beforeRedirect: savePhoto });
         return;
       }
     } catch (e) {
@@ -300,7 +300,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
       if (e instanceof ApiError && e.code === "INSUFFICIENT_COINS") {
         const bal = await app.refreshBalance();
         const need = costOf(fresh, jobType, withScenery) ?? 0;
-        app.openPurchase({ missing: bal !== null ? Math.max(need - bal, 0) : undefined, beforeRedirect: savePhoto });
+        app.openPurchase({ missing: bal !== null ? Math.max(need - bal, 0) : undefined, cost: need || undefined, beforeRedirect: savePhoto });
         return;
       }
       if (e instanceof ApiError && e.code === "CONSENT_REQUIRED") void app.ensureConsent();
@@ -312,7 +312,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   function onCta() {
     if (!hasPhoto || busy || inFlight.current) return; // trava síncrona: o duplo clique não cria 2 jobs / 2 débitos
     if (status === "authed" && cost !== null && balance !== null && balance < cost) {
-      app.openPurchase({ missing: cost - balance, beforeRedirect: savePhoto });
+      app.openPurchase({ missing: cost - balance, cost, beforeRedirect: savePhoto });
       return;
     }
     inFlight.current = true;
@@ -356,12 +356,19 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
 
   const entry = entryPack(packs.data);
   /** Euros primeiro (é assim que o utilizador pensa); moedas a seguir. */
-  const priceTag = (coins: number | undefined | null): string => (coins == null ? "" : entry ? `≈ ${formatEur(perVideoCents(entry, coins))} · ${coinsLabel(coins)}` : coinsLabel(coins));
+  const priceTag = (coins: number | undefined | null): string => {
+    if (coins == null) return "";
+    if (!entry) return coinsLabel(coins);
+    if (entry.coins >= coins) return `≈ ${formatEur(perVideoCents(entry, coins))} · ${coinsLabel(coins)}`;
+    // O pacote de entrada não chega: um preço "por vídeo" seria um valor que ninguém consegue pagar.
+    const pack = coveringPack(packs.data, coins);
+    return pack ? `${coinsLabel(coins)} · pacote desde ${formatEur(pack.priceCents)}` : coinsLabel(coins);
+  };
   const enough = status === "authed" && cost !== null && balance !== null && balance >= cost;
   let label: string;
   if (busy) label = phase === "uploading" ? "A enviar a foto…" : "A criar o vídeo…";
   else if (enough && cost !== null) label = `Gerar vídeo · ${coinsLabel(cost)}`;
-  else if (cost !== null && entry) label = `Gerar vídeo · ≈ ${formatEur(perVideoCents(entry, cost))}`;
+  else if (cost !== null && entry) label = `Gerar vídeo · ${priceTag(cost)}`;
   else label = "Gerar vídeo";
 
   if (templates.loading) {

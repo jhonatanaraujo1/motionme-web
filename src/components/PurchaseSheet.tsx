@@ -8,7 +8,7 @@ import { checkout, getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import type { CoinPackage } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, formatEur } from "@/lib/format";
-import { leftoverCoins, perVideoCents, videosIn, videosLabel } from "@/lib/pricing";
+import { coveringPack, leftoverCoins, perVideoCents, videosIn, videosLabel } from "@/lib/pricing";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { isStripeCheckoutUrl } from "@/lib/safe-redirect";
 import { nowMs, writeSession } from "@/lib/storage";
@@ -16,6 +16,8 @@ import { nowMs, writeSession } from "@/lib/storage";
 export interface PurchaseOptions {
   /** Moedas em falta para a ação em curso (só para o cabeçalho). */
   missing?: number;
+  /** Custo do vídeo que o utilizador está a tentar gerar: os pacotes contam vídeos a este preço. */
+  cost?: number;
   /** Pacote a pré-selecionar (ex.: o que o utilizador tocou na lista de preços). */
   packCode?: string;
   /** Chamado antes de sair para o Stripe (ex.: guardar a foto no dispositivo). */
@@ -42,7 +44,10 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
         if (!live) return;
         const sorted = [...list].sort((a, b) => a.coins - b.coins);
         setPacks(sorted);
-        setSelected((sorted.find((p) => p.code === options.packCode) ?? sorted.find((p) => p.code === "PRO") ?? sorted[Math.floor(sorted.length / 2)])?.code ?? null);
+        const usual = sorted.find((p) => p.code === "PRO") ?? sorted[Math.floor(sorted.length / 2)];
+        // Nunca pré-selecionar um pacote que não cobre o que falta para o vídeo em curso.
+        const covers = usual && options.missing && usual.coins < options.missing ? coveringPack(sorted, options.missing) : usual;
+        setSelected((sorted.find((p) => p.code === options.packCode) ?? covers)?.code ?? null);
       })
       .catch((e: unknown) => live && setLoadError(messageFor(e)));
     getPricing()
@@ -54,6 +59,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const videoCost = options.cost ?? baseCost;
   const chosen = packs?.find((p) => p.code === selected) ?? null;
   const bestCode = packs ? (packs.find((p) => p.code === "PRO") ?? packs[Math.floor(packs.length / 2)])?.code : null;
 
@@ -95,13 +101,14 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
             return (
               <button key={p.code} type="button" role="radio" aria-checked={p.code === selected} tabIndex={p.code === selected ? 0 : -1} className="pack" onClick={() => setSelected(p.code)}>
                 {p.code === bestCode && <span className="best">MELHOR VALOR</span>}
-                <span className="vids">{baseCost ? videosLabel(videosIn(p.coins, baseCost)) : coinsLabel(p.coins)}</span>
+                <span className="vids">{videoCost ? videosLabel(videosIn(p.coins, videoCost)) : coinsLabel(p.coins)}</span>
                 <span className="price">{formatEur(p.priceCents)}</span>
                 <span className="small muted">
                   {coinsLabel(p.coins)}
-                  {baseCost ? ` · ≈ ${formatEur(perVideoCents(p, baseCost))} por vídeo` : " · IVA incluído"}
-                  {baseCost && leftoverCoins(p.coins, baseCost) > 0 ? ` · sobram ${coinsLabel(leftoverCoins(p.coins, baseCost))}` : ""}
+                  {videoCost ? ` · ≈ ${formatEur(perVideoCents(p, videoCost))} por vídeo` : " · IVA incluído"}
+                  {videoCost && leftoverCoins(p.coins, videoCost) > 0 ? ` · sobram ${coinsLabel(leftoverCoins(p.coins, videoCost))}` : ""}
                 </span>
+                {options.missing && p.coins < options.missing ? <span className="small">Não chega para este vídeo</span> : null}
               </button>
             );
           })}

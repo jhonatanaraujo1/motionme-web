@@ -5,7 +5,7 @@ import { GridSkeleton } from "@/components/Skeletons";
 import { TemplateCard } from "@/components/TemplateCard";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { PackGrid } from "@/components/PackGrid";
-import { baseCostOf, entryPack, perVideoCents } from "@/lib/pricing";
+import { trendCostOf, baseCostOf, entryPack, perVideoCents } from "@/lib/pricing";
 import { categoryLabel } from "@/lib/categories";
 import { formatEur } from "@/lib/format";
 import { messageFor } from "@/lib/errors";
@@ -109,7 +109,7 @@ export default function Landing() {
         <section className="blk" aria-labelledby="pacotes">
           <h2 id="pacotes">Pacotes de moedas</h2>
           <p className="muted small">Preços finais, em euros, com IVA incluído.</p>
-          <PackGrid packs={packs.data} baseCost={base} />
+          <PackGrid packs={packs.data} baseCost={base} trendCost={trendCostOf(pricing.data)} />
         </section>
       )}
 

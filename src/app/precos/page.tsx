@@ -6,7 +6,7 @@ import { useApp } from "@/context/app";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
 import { PackGrid } from "@/components/PackGrid";
-import { baseCostOf } from "@/lib/pricing";
+import { trendCostOf, baseCostOf } from "@/lib/pricing";
 import { useResource } from "@/lib/use-resource";
 
 export default function PricesPage() {
@@ -24,7 +24,7 @@ export default function PricesPage() {
 
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
       {packs.data && (
-        <PackGrid packs={packs.data} baseCost={base} />
+        <PackGrid packs={packs.data} baseCost={base} trendCost={trendCostOf(pricing.data)} />
       )}
       {packs.data && (
         <p className="mt2">

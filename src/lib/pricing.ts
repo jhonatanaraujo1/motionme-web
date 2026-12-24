@@ -21,6 +21,18 @@ export function entryPack(packs: CoinPackage[] | null | undefined): CoinPackage 
   return [...packs].sort((a, b) => a.priceCents - b.priceCents)[0] ?? null;
 }
 
+/** Vídeo no vídeo do trend, escolhendo a pessoa: custa mais do que o vídeo na própria foto. */
+export function trendCostOf(lines: PriceLine[] | null | undefined): number | null {
+  return lines?.find((l) => l.jobType === "CHARACTER_REPLACE")?.coins ?? null;
+}
+
+/** Pacote mais barato que chega para `need` moedas; se nenhum chegar, o maior. */
+export function coveringPack<P extends Pick<CoinPackage, "coins" | "priceCents">>(packs: P[] | null | undefined, need: number): P | null {
+  if (!packs || packs.length === 0) return null;
+  const sorted = [...packs].sort((a, b) => a.priceCents - b.priceCents);
+  return sorted.find((p) => p.coins >= need) ?? sorted[sorted.length - 1] ?? null;
+}
+
 /** "1 vídeo" / "7 vídeos" (pt-PT: só o 1 é singular). */
 export function videosLabel(n: number): string {
   return `${n} ${n === 1 ? "vídeo" : "vídeos"}`;
