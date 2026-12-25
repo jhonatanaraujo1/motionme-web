@@ -7,10 +7,13 @@ import { getCookieChoice, setCookieChoice, subscribeCookieChoice } from "@/lib/c
 export default function Cookies() {
   const choice = useSyncExternalStore(subscribeCookieChoice, getCookieChoice, () => null);
   return (
-    <LegalLayout title="Política de Cookies" updated="23 de dezembro de 2026">
+    <LegalLayout title="Política de Cookies" updated="25 de dezembro de 2026">
       <h2>Cookies essenciais</h2>
       <p>
         Usamos um cookie essencial para manter a sua sessão iniciada (<code>mm_rt</code>). É necessário ao funcionamento, não é acessível por scripts e não tem finalidades de publicidade.
+      </p>
+      <p>
+        Se chegar por um convite de um amigo, o código do convite fica guardado neste separador do browser até criar conta ou o fechar. Não é um cookie, não o identifica e não serve para publicidade.
       </p>
       <h2>Cookies de publicidade (opcionais)</h2>
       <p>

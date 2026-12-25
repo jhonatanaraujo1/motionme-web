@@ -13,7 +13,14 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   DEBIT: "Vídeo gerado",
   REFUND: "Estorno",
   ADJUSTMENT: "Ajuste",
+  REFERRAL: "Indique e ganhe",
 };
+
+/** Texto do movimento. Um prémio negativo é o que se retira quando a compra do amigo é devolvida: tem de se perceber porquê. */
+export function ledgerLabel(kind: LedgerKind, amount: number): string {
+  if (kind === "REFERRAL" && amount < 0) return "Indique e ganhe (devolução)";
+  return LEDGER_LABEL[kind] ?? kind;
+}
 
 export function LedgerSection() {
   const ledger = useResource(() => getLedger(50), []);
@@ -45,7 +52,7 @@ export function LedgerSection() {
               {ledger.data.map((l) => (
                 <tr key={l.id}>
                   <td>{formatDateTime(l.createdAt)}</td>
-                  <td>{LEDGER_LABEL[l.kind] ?? l.kind}</td>
+                  <td>{ledgerLabel(l.kind, l.amount)}</td>
                   <td className={`num ${l.amount > 0 ? "pos" : "neg"}`}>{l.amount > 0 ? `+${formatInt(l.amount)}` : formatInt(l.amount)}</td>
                   <td className="num">{formatInt(l.balanceAfter)}</td>
                 </tr>

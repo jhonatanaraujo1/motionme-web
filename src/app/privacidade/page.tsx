@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Política de Privacidade" };
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Política de Privacidade" updated="23 de dezembro de 2026">
+    <LegalLayout title="Política de Privacidade" updated="25 de dezembro de 2026">
       <h2>1. Responsável pelo tratamento</h2>
       <p>
         {site.legalName}, NIF {site.legalNif}, {site.legalAddress}. Contacto para questões de privacidade: {site.contactEmail}.
@@ -28,6 +28,9 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Segurança e prevenção de abuso:</strong> endereço IP, tentativas de início de sessão e registos técnicos, para proteger as contas e o serviço. Base: interesse legítimo.
+        </li>
+        <li>
+          <strong>Convites (Indique e ganhe):</strong> se criar conta com o convite de alguém, guardamos quem o convidou, para lhe atribuir as moedas, e uma impressão cifrada do endereço IP do registo, para travar contas falsas. Quem o convidou só vê quantos amigos criaram conta e quantos fizeram uma compra que conta, nunca quem são. Base: execução do contrato e interesse legítimo na prevenção de abuso.
         </li>
         <li>
           <strong>Marketing:</strong> só se o aceitar, em caixa própria e desmarcada por defeito. Pode retirar a qualquer momento.
@@ -59,6 +62,7 @@ export default function Privacy() {
       <ul>
         <li>Fotografias e vídeos de referência que envia: eliminados do nosso armazenamento ao fim de 30 dias.</li>
         <li>Vídeos gerados: 90 dias, até à data indicada em cada vídeo na biblioteca. Depois são eliminados.</li>
+        <li>Impressão do endereço IP de um registo por convite: enquanto a conta existir. É apagada com a conta.</li>
         <li>Conta: enquanto existir. Ao apagá-la, removemos os seus dados e ficheiros.</li>
         <li>Registos de compras e de movimentos de moedas: conservados pelo prazo fiscal e contabilístico legal, sem dados que o identifiquem depois de apagar a conta.</li>
         <li>O fornecedor de IA pode manter temporariamente os ficheiros no seu sistema, por um prazo curto, para entregar o resultado.</li>

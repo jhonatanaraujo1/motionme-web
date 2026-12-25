@@ -30,6 +30,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   adultDeclared: "Tem de declarar que tem 18 anos ou mais.",
   packageCode: "Escolha um pacote.",
   token: "Link inválido.",
+  referralCode: "Este código de convite não é válido. Corrija-o ou deixe o campo vazio.",
 };
 
 /** Mensagem por campo (erros de validação 400). */
@@ -39,6 +40,7 @@ export function fieldMessages(err: unknown): Record<string, string> {
   for (const field of Object.keys(err.fields)) out[field] = FIELD_MESSAGES[field] ?? "Valor inválido.";
   if (err.code === "INVALID_PHONE") out.phone = FIELD_MESSAGES.phone ?? "";
   if (err.code === "INVALID_NIF") out.nif = FIELD_MESSAGES.nif ?? "";
+  if (err.code === "INVALID_REFERRAL_CODE") out.referralCode = FIELD_MESSAGES.referralCode ?? "";
   if (err.code === "INVALID_NAME") out.fullName = "Indique nome e apelido.";
   if (err.code === "BAD_REQUEST") {
     const d = err.detail.toLowerCase();
@@ -101,6 +103,8 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
     INVALID_NAME: "Indique nome e apelido.",
     UNSUPPORTED_FILE_TYPE: "Esse formato não é suportado. Use JPEG ou PNG.",
     INVALID_IMAGE: "Não conseguimos ler esta foto. Use JPEG ou PNG.",
+    INVALID_REFERRAL_CODE: "O código de convite não é válido. Corrija-o ou deixe o campo vazio.",
+    REFERRAL_NOT_AVAILABLE: "O programa Indique e ganhe não está disponível neste momento.",
     ACCOUNT_BLOCKED: "A sua conta está em revisão. Contacte o apoio.",
   };
   if (byCode[code]) return byCode[code];

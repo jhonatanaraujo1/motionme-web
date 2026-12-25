@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/context/app";
-import { getProfile } from "@/lib/api/endpoints";
+import { getFeatures, getProfile } from "@/lib/api/endpoints";
 import { useResource } from "@/lib/use-resource";
 
 /** Menu de conta no cabeçalho (desktop e telemóvel): quem sou, Conta, Vídeos, Comprar moedas, Sair. */
@@ -17,6 +17,7 @@ export function AccountMenu() {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const profile = useResource(() => getProfile(), [], asked);
+  const features = useResource((s) => getFeatures(s), [], asked);
 
   // Fecha com Esc (devolve o foco ao botão) e ao tocar fora. Só escuta enquanto aberto.
   useEffect(() => {
@@ -87,6 +88,11 @@ export function AccountMenu() {
           <Link role="menuitem" href="/moedas" onClick={() => setOpen(false)}>
             Comprar moedas
           </Link>
+          {features.data?.referral && (
+            <Link role="menuitem" href="/conta/indique" onClick={() => setOpen(false)}>
+              Indique e ganhe
+            </Link>
+          )}
           <button type="button" role="menuitem" className="out" onClick={leave} disabled={busy}>
             {busy ? "A sair…" : "Sair"}
           </button>

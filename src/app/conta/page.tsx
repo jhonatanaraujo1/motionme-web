@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert, Check, Field, PasswordField } from "@/components/Fields";
 import { LinesSkeleton } from "@/components/Skeletons";
+import { ReferralCard } from "@/components/Referral";
 import { Sheet } from "@/components/Sheet";
 import { useApp } from "@/context/app";
 import { changePassword, deleteAccount, exportData, getConsent, getProfile, setNotifications, updateProfile } from "@/lib/api/endpoints";
@@ -44,6 +45,7 @@ export default function AccountPage() {
       <ProfileSection />
       <PasswordSection />
       <WalletSection />
+      <ReferralCard />
       <DataSection />
     </div>
   );
