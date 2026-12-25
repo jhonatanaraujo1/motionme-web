@@ -5,7 +5,7 @@ import { GridSkeleton } from "@/components/Skeletons";
 import { TemplateCard } from "@/components/TemplateCard";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { PackGrid } from "@/components/PackGrid";
-import { entryPack, packVideoCostOf, perVideoCents } from "@/lib/pricing";
+import { splitPacks } from "@/lib/pricing";
 import { categoryLabel } from "@/lib/categories";
 import { formatEur } from "@/lib/format";
 import { messageFor } from "@/lib/errors";
@@ -16,9 +16,9 @@ export default function Landing() {
   const templates = useResource((s) => getTemplates(s), []);
   const packs = useResource(() => getCoinPackages(), []);
   const pricing = useResource(() => getPricing(), []);
-  const videoCost = packVideoCostOf(pricing.data);
-  const entry = entryPack(packs.data);
-  const proofs = [entry && videoCost && entry.coins >= videoCost ? `≈ ${formatEur(perVideoCents(entry, videoCost))} por vídeo` : null, "Paga com MB WAY", "Se falhar, não paga"].filter((x): x is string => x !== null);
+  // Só se promete um "desde" que se possa mesmo pagar por um vídeo.
+  const cheapest = splitPacks(packs.data ?? [], pricing.data).singles[0];
+  const proofs = [cheapest ? `Vídeos desde ${formatEur(cheapest.priceCents)}` : null, "Paga com MB WAY", "Se falhar, não paga"].filter((x): x is string => x !== null);
   const hasTemplates = (templates.data?.length ?? 0) > 0;
   const [cat, setCat] = useState("todas");
 
@@ -107,7 +107,7 @@ export default function Landing() {
 
       {packs.data && packs.data.length > 0 && (
         <section className="blk" aria-labelledby="pacotes">
-          <h2 id="pacotes">Pacotes de moedas</h2>
+          <h2 id="pacotes">Preços</h2>
           <p className="muted small">Preços finais, em euros, com IVA incluído.</p>
           <PackGrid packs={packs.data} prices={pricing.data} />
         </section>
@@ -121,7 +121,7 @@ export default function Landing() {
         </details>
         <details>
           <summary>Quanto custa cada vídeo?</summary>
-          <p>O custo, em moedas, aparece no botão antes de gerar. As moedas compram-se em pacotes, em euros, com IVA incluído. O valor que vê é o valor que paga.</p>
+          <p>O preço aparece no botão antes de gerar. Pode comprar só um vídeo ou um combo, em que cada vídeo sai mais barato. Os preços são em euros, com IVA incluído.</p>
         </details>
         <details>
           <summary>Quanto tempo ficam guardados os vídeos?</summary>

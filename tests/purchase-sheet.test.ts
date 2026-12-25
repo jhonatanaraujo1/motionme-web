@@ -3,66 +3,106 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { PackGrid } from "@/components/PackGrid";
 import { PackOptions, PurchaseSheet } from "@/components/PurchaseSheet";
-import { initialPack, packCountNote, packVideoCostOf, trendModeCost } from "@/lib/pricing";
+import { initialPack, packCountNote, packVideoCostOf, priceTag, splitPacks, trendModeCost } from "@/lib/pricing";
 
 vi.mock("@/context/app", () => ({ useApp: () => ({ status: "anon", openLogin: () => undefined, openPurchase: () => undefined }) }));
 
 // Valores de exemplo: o que se testa são as regras, não a tabela de preços (essa vem da API).
 const packs = [
+  { code: "FOTO_1", name: "1 vídeo na sua foto", coins: 65, priceCents: 300, currency: "eur" },
   { code: "STARTER", name: "Starter", coins: 100, priceCents: 499, currency: "eur" },
+  { code: "TREND_LONGO_1", name: "1 vídeo num trend longo", coins: 130, priceCents: 599, currency: "eur" },
   { code: "PRO", name: "Pro", coins: 500, priceCents: 2199, currency: "eur" },
   { code: "MAX", name: "Max", coins: 1300, priceCents: 5499, currency: "eur" },
 ];
+const lines = [
+  { jobType: "CHARACTER_REPLACE", coins: 100 },
+  { jobType: "CHARACTER_REPLACE_LONG", coins: 130 },
+  { jobType: "MOTION_TRANSFER", coins: 65 },
+  { jobType: "MOTION_TRANSFER_STD", coins: 40 },
+];
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-/** Texto visível de cada pacote, pela ordem do ecrã (com espaços normais). */
-function cards(need: { cost?: number; missing?: number }, selected: string | null = null, baseCost: number | null = 65): string[] {
-  const html = renderToStaticMarkup(createElement(PackOptions, { packs, selected, need, baseCost, onSelect: () => undefined }));
-  return html.split("<button").slice(1).map((b) => b.slice(b.indexOf(">") + 1).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+/** Texto visível de cada opção da compra, pela ordem do ecrã (com espaços normais). */
+function cards(need: { cost?: number; missing?: number }, list = packs, prices: typeof lines | null = lines): string[] {
+  const html = renderToStaticMarkup(createElement(PackOptions, { packs: list, lines: prices, selected: null, need, onSelect: () => undefined }));
+  return html
+    .split("<button")
+    .slice(1)
+    .map((b) => text(b.slice(b.indexOf(">") + 1, b.indexOf("</button>"))));
 }
 
 describe("pacote com que a compra abre", () => {
-  it("sem vídeo em curso, o mais barato", () => {
-    expect(initialPack(packs, {})?.code).toBe("STARTER");
+  it("com vídeo em curso, só esse vídeo: 3,00 €, 4,99 € ou 5,99 €", () => {
+    expect(initialPack(packs, { cost: 65, missing: 65 })?.priceCents).toBe(300);
+    expect(initialPack(packs, { cost: 100, missing: 100 })?.priceCents).toBe(499);
+    expect(initialPack(packs, { cost: 130, missing: 130 })?.priceCents).toBe(599);
+    expect(initialPack(packs, { cost: 130 })?.priceCents).toBe(599); // saldo ainda por carregar
   });
-  it("com vídeo em curso, o mais barato que chega", () => {
-    expect(initialPack(packs, { cost: 40, missing: 40 })?.code).toBe("STARTER");
-    expect(initialPack(packs, { cost: 130, missing: 130 })?.code).toBe("PRO");
-    expect(initialPack(packs, { cost: 130 })?.code).toBe("PRO"); // saldo ainda por carregar
+  it("conta com o saldo: a faltar 30 moedas, o mais barato chega", () => {
+    expect(initialPack(packs, { cost: 130, missing: 30 })?.code).toBe("FOTO_1");
   });
-  it("conta com o saldo: a faltar 30 moedas, o pequeno chega", () => {
-    expect(initialPack(packs, { cost: 130, missing: 30 })?.code).toBe("STARTER");
+  it("sem vídeo em curso (ou com saldo que já chega), o do vídeo recomendado; sem preços, o mais barato", () => {
+    expect(initialPack(packs, {}, packVideoCostOf(lines))?.code).toBe("STARTER");
+    expect(initialPack(packs, { cost: 65, missing: 0 }, packVideoCostOf(lines))?.code).toBe("STARTER");
+    expect(initialPack(packs, {}, null)?.code).toBe("FOTO_1");
   });
   it("respeita o pacote em que a pessoa tocou", () => {
-    expect(initialPack(packs, { packCode: "MAX" })?.code).toBe("MAX");
+    expect(initialPack(packs, { packCode: "MAX" }, 100)?.code).toBe("MAX");
   });
 });
 
-describe("cartões da janela de compra", () => {
-  it("pacote que não chega: diz quantas moedas são precisas, sem «0 vídeos» nem «≈»", () => {
-    const [small, medium] = cards({ cost: 130, missing: 130 });
-    expect(small).toContain("Não chega: este vídeo precisa de 130 moedas");
-    expect(small).toContain("100 moedas");
-    expect(small).not.toMatch(/\d vídeos?|≈|sobram/);
-    expect(medium).toContain("3 vídeos");
-    expect(medium).not.toContain("Não chega");
+describe("janela de compra", () => {
+  it("trend longo: primeiro «só este vídeo» a 5,99 €, e nunca os 21,99 € como única saída", () => {
+    const c = cards({ cost: 130, missing: 130 });
+    expect(c[0]).toBe("Só este vídeo 5,99 € 130 moedas");
+    expect(c.slice(1).map((x) => x.split(" moedas")[0])).toEqual(["3 vídeos 21,99 € 500", "10 vídeos 54,99 € 1300"]);
   });
-  it("pacote que só chega com o saldo: também sem «0 vídeos»", () => {
-    const [small] = cards({ cost: 130, missing: 30 });
-    expect(small).toContain("Com o seu saldo, chega para este vídeo");
-    expect(small).not.toMatch(/0 vídeos|≈|Não chega/);
+  it("na minha foto e no trend: um só vídeo primeiro, sem os outros vídeos avulsos a confundir", () => {
+    expect(cards({ cost: 65, missing: 65 })[0]).toBe("Só este vídeo 3,00 € 65 moedas");
+    expect(cards({ cost: 100, missing: 100 })[0]).toBe("Só este vídeo 4,99 € 100 moedas");
+    expect(cards({ cost: 100, missing: 100 })).toHaveLength(3);
   });
-  it("sem vídeo em curso, conta vídeos ao preço base", () => {
-    expect(cards({})[0]).toContain("1 vídeo 4,99 €");
-    expect(cards({}, null, null)[0]).toContain("100 moedas");
+  it("com saldo a ajudar, diz que chega e quantas moedas sobram mesmo", () => {
+    expect(cards({ cost: 100, missing: 80 })[0]).toBe("Só este vídeo 4,99 € 100 moedas · sobram 20 moedas");
+    expect(cards({ cost: 130, missing: 30 })[0]).toBe("Só este vídeo 3,00 € 65 moedas · com o seu saldo, chega · sobram 35 moedas");
+    expect(cards({ cost: 40, missing: 40 })[0]).toBe("Só este vídeo 3,00 € 65 moedas · sobram 25 moedas");
   });
-  it("nenhum pacote leva «MELHOR VALOR» e só o escolhido vem marcado", () => {
-    expect(cards({}).join(" ")).not.toMatch(/melhor valor/i);
-    const html = renderToStaticMarkup(createElement(PackOptions, { packs, selected: "STARTER", need: {}, baseCost: 65, onSelect: () => undefined }));
+  it("sem vídeo em curso, mostra os três vídeos avulsos e depois os combos", () => {
+    const c = cards({});
+    expect(c.map((x) => x.split(" €")[0])).toEqual(["1 vídeo na minha foto 3,00", "1 vídeo no trend 4,99", "1 vídeo num trend longo 5,99", "5 vídeos 21,99", "13 vídeos 54,99"]);
+    expect(cards({ cost: 65, missing: 0 })[0]).toContain("1 vídeo na minha foto");
+  });
+  it("se nenhum pacote chegar, di-lo; nunca «0 vídeos»", () => {
+    const [only] = cards({ cost: 130, missing: 130 }, packs.slice(0, 2));
+    expect(only).toContain("Não chega: este vídeo precisa de 130 moedas");
+    expect(only).not.toMatch(/\d vídeos?|≈|sobram/);
+  });
+  it("sem a tabela de preços, a compra continua possível, em moedas", () => {
+    expect(cards({}, packs, null)).toHaveLength(5);
+    expect(cards({}, packs, null)[1]).toBe("100 moedas 4,99 € IVA incluído");
+  });
+  it("só o escolhido vem marcado e nenhum leva «MELHOR VALOR»", () => {
+    const html = renderToStaticMarkup(createElement(PackOptions, { packs, lines, selected: "STARTER", need: {}, onSelect: () => undefined }));
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(html).not.toMatch(/melhor valor/i);
   });
   it("a janela diz que é pagamento único e que as moedas não expiram", () => {
     const html = renderToStaticMarkup(createElement(PurchaseSheet, { options: {}, balance: 0, onClose: () => undefined }));
     expect(html).toContain("Paga uma vez. Sem mensalidade. As moedas não expiram.");
+  });
+});
+
+describe("preço mostrado em cada vídeo", () => {
+  it("o valor em euros é o que se paga mesmo por esse vídeo", () => {
+    expect(text(priceTag(65, packs))).toBe("3,00 € · 65 moedas");
+    expect(text(priceTag(100, packs))).toBe("4,99 € · 100 moedas");
+    expect(text(priceTag(130, packs))).toBe("5,99 € · 130 moedas");
+  });
+  it("sem pacote à medida, não inventa um preço por vídeo", () => {
+    expect(text(priceTag(40, packs))).toBe("40 moedas · pacote desde 3,00 €");
+    expect(priceTag(40, null)).toBe("40 moedas");
+    expect(priceTag(null, packs)).toBe("");
   });
 });
 
@@ -85,27 +125,26 @@ describe("preço de «No vídeo do trend»", () => {
   });
 });
 
-describe("a que vídeo se referem os pacotes", () => {
-  const now = [{ jobType: "CHARACTER_REPLACE", coins: 100 }, { jobType: "CHARACTER_REPLACE_LONG", coins: 130 }, { jobType: "MOTION_TRANSFER", coins: 65 }];
-  const grid = (lines: typeof now) => renderToStaticMarkup(createElement(PackGrid, { packs, prices: lines })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-  it("conta o vídeo recomendado: 1, 5 e 13 vídeos, e 4,99 € no primeiro", () => {
-    expect(packVideoCostOf(now)).toBe(100);
-    const html = grid(now);
-    expect(html).toMatch(/1 vídeo 100 moedas · ≈ 4,99 € por vídeo 4,99 €/);
-    expect(html).toContain("5 vídeos 500 moedas · ≈ 4,40 € por vídeo");
-    expect(html).toContain("13 vídeos 1300 moedas · ≈ 4,23 € por vídeo");
+describe("tabela de preços", () => {
+  const grid = (list: typeof packs, prices: typeof lines) => text(renderToStaticMarkup(createElement(PackGrid, { packs: list, prices })));
+  it("um só vídeo primeiro, combos depois", () => {
+    const t = grid(packs, lines);
+    expect(t).toContain("Só um vídeo 1 vídeo na minha foto 3,00 €");
+    expect(t).toContain("1 vídeo no trend 4,99 € Trends até 8 segundos · 100 moedas");
+    expect(t).toContain("1 vídeo num trend longo 5,99 € Trends com mais de 8 segundos · 130 moedas");
+    expect(t.indexOf("Combos")).toBeGreaterThan(t.indexOf("5,99 €"));
+    expect(t).toContain("5 vídeos 21,99 € 500 moedas · ≈ 4,40 € por vídeo");
+    expect(t).toContain("13 vídeos 54,99 € 1300 moedas · ≈ 4,23 € por vídeo");
+    expect(packCountNote(lines)).toBe("Contamos vídeos «No vídeo do trend» até 8 segundos (100 moedas cada). Pode gastar as moedas em qualquer vídeo.");
   });
-  it("diz que é até 8 segundos e quanto custam as mais longas", () => {
-    expect(packCountNote(now)).toBe("Contagem com «No vídeo do trend», até 8 segundos (100 moedas por vídeo). As trends mais longas custam 130 moedas. «Na minha foto», em qualidade máxima, custa 65 moedas.");
-  });
-  it("com o preço antigo nunca diz que os 4,99 € pagam o vídeo", () => {
-    const old = [{ jobType: "CHARACTER_REPLACE", coins: 130 }, { jobType: "MOTION_TRANSFER", coins: 65 }];
-    expect(packCountNote(old)).not.toContain("8 segundos");
-    expect(grid(old)).not.toMatch(/(^|\D)0 vídeos/);
-    expect(grid(old)).not.toMatch(/\d vídeos? 100 moedas/);
+  it("com os pacotes antigos (site publicado antes do servidor) nada se parte", () => {
+    const old = packs.filter((p) => ["STARTER", "PRO", "MAX"].includes(p.code));
+    expect(splitPacks(old, lines).singles.map((p) => p.code)).toEqual(["STARTER"]);
+    expect(grid(old, lines)).not.toMatch(/(^|\D)0 vídeos/);
   });
   it("sem a troca de personagem, conta o vídeo na própria foto", () => {
-    expect(packVideoCostOf([{ jobType: "MOTION_TRANSFER", coins: 65 }])).toBe(65);
-    expect(packCountNote([{ jobType: "MOTION_TRANSFER", coins: 65 }])).toBeNull();
+    const only = [{ jobType: "MOTION_TRANSFER", coins: 65 }];
+    expect(packVideoCostOf(only)).toBe(65);
+    expect(packCountNote(only)).toBeNull();
   });
 });

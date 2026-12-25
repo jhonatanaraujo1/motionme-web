@@ -11,8 +11,8 @@ import { useApp } from "@/context/app";
 import { createGeneration, createPreview, type CreateGenerationInput, getCoinPackages, getFeatures, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
-import { coinsLabel, formatEur } from "@/lib/format";
-import { coveringPack, entryPack, perVideoCents, trendModeCost } from "@/lib/pricing";
+import { coinsLabel } from "@/lib/format";
+import { priceTag, trendModeCost } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
@@ -355,21 +355,11 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     }
   }
 
-  const entry = entryPack(packs.data);
-  /** Euros primeiro (é assim que o utilizador pensa); moedas a seguir. */
-  const priceTag = (coins: number | undefined | null): string => {
-    if (coins == null) return "";
-    if (!entry) return coinsLabel(coins);
-    if (entry.coins >= coins) return `≈ ${formatEur(perVideoCents(entry, coins))} · ${coinsLabel(coins)}`;
-    // O pacote de entrada não chega: um preço "por vídeo" seria um valor que ninguém consegue pagar.
-    const pack = coveringPack(packs.data, coins);
-    return pack ? `${coinsLabel(coins)} · pacote desde ${formatEur(pack.priceCents)}` : coinsLabel(coins);
-  };
   const enough = status === "authed" && cost !== null && balance !== null && balance >= cost;
   let label: string;
   if (busy) label = phase === "uploading" ? "A enviar a foto…" : "A criar o vídeo…";
   else if (enough && cost !== null) label = `Gerar vídeo · ${coinsLabel(cost)}`;
-  else if (cost !== null && entry) label = `Gerar vídeo · ${priceTag(cost)}`;
+  else if (cost !== null && packs.data) label = `Gerar vídeo · ${priceTag(cost, packs.data)}`;
   else label = "Gerar vídeo";
 
   if (templates.loading) {
@@ -450,12 +440,14 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                   ) : (
                     <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
                   )}
-                  <span className="small tert">Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.{videoPrice != null ? ` · ${priceTag(videoPrice)}` : ""}</span>
+                  <span className="small tert">Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.</span>
+                  {videoPrice != null && <span className="mode-price">{priceTag(videoPrice, packs.data)}</span>}
                 </button>
                 <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
                   <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
-                  <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.{prices.MOTION_TRANSFER_STD != null ? ` · desde ${priceTag(prices.MOTION_TRANSFER_STD)}` : ""}</span>
+                  <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.</span>
+                  {prices.MOTION_TRANSFER != null && <span className="mode-price">{priceTag(prices.MOTION_TRANSFER, packs.data)}</span>}
                 </button>
               </div>
             </section>
@@ -480,7 +472,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                   <button key={id} type="button" role="radio" aria-checked={quality === id} tabIndex={quality === id ? 0 : -1} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => setQuality(id)}>
                     <strong>{title}</strong>
                     <span className="small">{desc}</span>
-                    <span className="small tert">{priceTag(coins)}</span>
+                    <span className="mode-price">{priceTag(coins, packs.data)}</span>
                   </button>
                 ))}
               </div>

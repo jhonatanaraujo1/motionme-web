@@ -5,10 +5,10 @@ import { Alert, Check } from "@/components/Fields";
 import { Sheet } from "@/components/Sheet";
 import { startCheckout } from "@/lib/ads";
 import { checkout, getCoinPackages, getPricing } from "@/lib/api/endpoints";
-import type { CoinPackage } from "@/lib/api/types";
+import type { CoinPackage, PriceLine } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { formatEur } from "@/lib/format";
-import { initialPack, packTexts, packVideoCostOf, PAY_ONCE_NOTE, type PurchaseNeed } from "@/lib/pricing";
+import { initialPack, missingFor, onlyThisVideoText, packsForVideo, packTexts, packVideoCostOf, PAY_ONCE_NOTE, type PurchaseNeed, singleVideoOf, splitPacks } from "@/lib/pricing";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { isStripeCheckoutUrl } from "@/lib/safe-redirect";
 import { nowMs, writeSession } from "@/lib/storage";
@@ -27,7 +27,7 @@ export const PURCHASE_AT_KEY = "mm_purchase_at";
 
 export function PurchaseSheet({ options, balance, onClose }: { options: PurchaseOptions; balance: number | null; onClose: () => void }) {
   const [packs, setPacks] = useState<CoinPackage[] | null>(null);
-  const [baseCost, setBaseCost] = useState<number | null>(null);
+  const [lines, setLines] = useState<PriceLine[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [waiver, setWaiver] = useState(false);
@@ -36,17 +36,15 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
 
   useEffect(() => {
     let live = true;
-    getCoinPackages()
-      .then((list) => {
+    // Os preços dos vídeos dizem que pacote é "um só vídeo". Se falharem, mostram-se os pacotes em moedas: a compra não para.
+    Promise.all([getCoinPackages(), getPricing().catch(() => null)])
+      .then(([list, prices]) => {
         if (!live) return;
-        const sorted = [...list].sort((a, b) => a.coins - b.coins);
-        setPacks(sorted);
-        setSelected(initialPack(sorted, options)?.code ?? null);
+        setLines(prices);
+        setPacks(list);
+        setSelected(initialPack(list, options, packVideoCostOf(prices))?.code ?? null);
       })
       .catch((e: unknown) => live && setLoadError(messageFor(e)));
-    getPricing()
-      .then((lines) => live && setBaseCost(packVideoCostOf(lines)))
-      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -75,7 +73,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
   }
 
   return (
-    <Sheet title={options.missing && options.missing > 0 ? "Falta saldo para este vídeo" : "Comprar moedas"} onClose={onClose}>
+    <Sheet title={options.missing && options.missing > 0 ? "Falta saldo para este vídeo" : "Comprar"} onClose={onClose}>
       <p className="muted small">Preços finais, em euros, com IVA incluído. {PAY_ONCE_NOTE}</p>
 
       {!packs && !loadError && (
@@ -87,7 +85,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       )}
       {loadError && <Alert kind="err">{loadError}</Alert>}
 
-      {packs && <PackOptions packs={packs} selected={selected} need={options} baseCost={baseCost} onSelect={setSelected} />}
+      {packs && <PackOptions packs={packs} lines={lines} selected={selected} need={options} onSelect={setSelected} />}
 
       <p className="small muted mt" id="methods">
         Pague com <strong>MB WAY</strong>, <strong>cartão</strong> ou <strong>Multibanco</strong>. Escolhe o método no passo seguinte, numa página segura do Stripe.
@@ -105,19 +103,39 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
   );
 }
 
-export function PackOptions({ packs, selected, need, baseCost, onSelect }: { packs: CoinPackage[]; selected: string | null; need: PurchaseNeed; baseCost: number | null; onSelect: (code: string) => void }) {
+interface Option {
+  pack: CoinPackage;
+  title: string;
+  detail: string;
+}
+
+/** Primeiro a compra de um só vídeo, depois os combos: quem só quer um vídeo nunca começa pelo preço grande. */
+export function PackOptions({ packs, lines, selected, need, onSelect }: { packs: CoinPackage[]; lines: PriceLine[] | null; selected: string | null; need: PurchaseNeed; onSelect: (code: string) => void }) {
+  const missing = missingFor(need);
+  let singles: Option[];
+  let combos: CoinPackage[];
+  if (missing > 0) {
+    const found = packsForVideo(packs, lines, missing);
+    singles = found.only ? [{ pack: found.only, ...onlyThisVideoText(found.only, need) }] : [];
+    combos = found.combos;
+  } else {
+    const split = splitPacks(packs, lines);
+    singles = split.singles.map((pack) => ({ pack, ...(singleVideoOf(pack, lines) ?? packTexts(pack, null)) }));
+    combos = split.combos;
+  }
+  const videoCost = need.cost ?? packVideoCostOf(lines);
+  const option = ({ pack, title, detail }: Option) => (
+    <button key={pack.code} type="button" role="radio" aria-checked={pack.code === selected} tabIndex={pack.code === selected ? 0 : -1} className="pack" onClick={() => onSelect(pack.code)}>
+      <span className="vids">{title}</span>
+      <span className="price">{formatEur(pack.priceCents)}</span>
+      <span className="small muted">{detail}</span>
+    </button>
+  );
   return (
-    <div className="packs compact" role="radiogroup" aria-label="Pacotes de moedas" onKeyDown={onRadioKeys}>
-      {packs.map((p) => {
-        const { title, detail } = packTexts(p, need, baseCost);
-        return (
-          <button key={p.code} type="button" role="radio" aria-checked={p.code === selected} tabIndex={p.code === selected ? 0 : -1} className="pack" onClick={() => onSelect(p.code)}>
-            <span className="vids">{title}</span>
-            <span className="price">{formatEur(p.priceCents)}</span>
-            <span className="small muted">{detail}</span>
-          </button>
-        );
-      })}
+    <div className="packs compact" role="radiogroup" aria-label="O que quer comprar" onKeyDown={onRadioKeys}>
+      {singles.map(option)}
+      {combos.length > 0 && singles.length > 0 && <p className="small muted packs-label">Combos: cada vídeo sai mais barato</p>}
+      {combos.map((pack) => option({ pack, ...packTexts(pack, videoCost) }))}
     </div>
   );
 }

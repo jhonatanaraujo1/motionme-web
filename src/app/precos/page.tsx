@@ -17,7 +17,7 @@ export default function PricesPage() {
     <div className="wrap" style={{ maxWidth: 860 }}>
       <section className="hero">
         <h1>Preços</h1>
-        <p className="muted">Compra moedas em euros, IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas.</p>
+        <p className="muted">Compre só um vídeo ou leve um combo, em euros e com IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas.</p>
       </section>
 
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
@@ -27,7 +27,7 @@ export default function PricesPage() {
       {packs.data && (
         <p className="mt2">
           <button type="button" className="btn cta" onClick={() => (status === "authed" ? openPurchase() : openLogin())}>
-            {status === "authed" ? "Comprar moedas" : "Entrar para comprar"}
+            {status === "authed" ? "Comprar" : "Entrar para comprar"}
           </button>
         </p>
       )}

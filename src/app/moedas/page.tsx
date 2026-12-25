@@ -6,8 +6,8 @@ import { LedgerSection, PaymentsSection } from "@/components/CoinHistory";
 import { useApp } from "@/context/app";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
-import { coinsLabel, formatEur } from "@/lib/format";
-import { packCountNote, packTexts, packVideoCostOf, PAY_ONCE_NOTE } from "@/lib/pricing";
+import { PackGrid } from "@/components/PackGrid";
+import { coinsLabel } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
 
 /** Moedas: saldo, tabela de preços (comprar) e histórico de compras. Os pagamentos reais só entram pelo webhook do Stripe. */
@@ -15,8 +15,6 @@ export default function CoinsPage() {
   const { status, balance, openLogin, openPurchase } = useApp();
   const packs = useResource(() => getCoinPackages(), []);
   const pricing = useResource(() => getPricing(), []);
-  const videoCost = packVideoCostOf(pricing.data);
-  const note = packCountNote(pricing.data);
 
   if (status === "anon") {
     return (
@@ -41,24 +39,9 @@ export default function CoinsPage() {
       <h2 className="mt2" style={{ fontSize: 22 }}>
         Preços
       </h2>
-      <p className="muted small">Euros, IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas. {PAY_ONCE_NOTE}</p>
+      <p className="muted small">Euros, IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas.</p>
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
-      {note && <p className="muted small">{note}</p>}
-      {packs.data && (
-        <div className="packs wide mt">
-          {[...packs.data]
-            .sort((a, b) => a.coins - b.coins)
-            .map((p) => ({ p, ...packTexts(p, {}, videoCost) }))
-            .map(({ p, title, detail }) => (
-              <div key={p.code} className="pack" style={{ cursor: "default" }}>
-                <div className="vids">{title}</div>
-                <div className="small muted">{detail}</div>
-                <div className="price">{formatEur(p.priceCents)}</div>
-                <div className="small tert">IVA incluído</div>
-              </div>
-            ))}
-        </div>
-      )}
+      {packs.data && <PackGrid packs={packs.data} prices={pricing.data} />}
       <p className="mt">
         <button type="button" className="btn cta" onClick={() => openPurchase()}>
           Comprar moedas

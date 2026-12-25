@@ -19,12 +19,6 @@ export function perVideoCents(pack: Pick<CoinPackage, "coins" | "priceCents">, c
   return pack.coins > 0 ? Math.round(pack.priceCents / (pack.coins / cost)) : 0;
 }
 
-/** Pacote de entrada (o mais barato): referência para "≈ X € por vídeo" quando não há saldo. */
-export function entryPack(packs: CoinPackage[] | null | undefined): CoinPackage | null {
-  if (!packs || packs.length === 0) return null;
-  return [...packs].sort((a, b) => a.priceCents - b.priceCents)[0] ?? null;
-}
-
 /** Vídeo no vídeo do trend, escolhendo a pessoa: custa mais do que o vídeo na própria foto. */
 export function trendCostOf(lines: PriceLine[] | null | undefined): number | null {
   return lines?.find((l) => l.jobType === "CHARACTER_REPLACE")?.coins ?? null;
@@ -40,15 +34,43 @@ export function packVideoCostOf(lines: PriceLine[] | null | undefined): number |
   return trendCostOf(lines) ?? baseCostOf(lines);
 }
 
-/** Diz que vídeo é que os pacotes contam. null = só há um preço, nada a explicar. */
+/** Diz que vídeo é que os combos contam. null = só há um preço, nada a explicar. */
 export function packCountNote(lines: PriceLine[] | null | undefined): string | null {
   const trend = trendCostOf(lines);
-  const base = baseCostOf(lines);
-  if (!trend || !base) return null;
+  if (!trend || !baseCostOf(lines)) return null;
   const long = longTrendCostOf(lines);
-  const upTo = long && long > trend ? ", até 8 segundos" : "";
-  const longer = upTo ? ` As trends mais longas custam ${coinsLabel(long ?? 0)}.` : "";
-  return `Contagem com «No vídeo do trend»${upTo} (${coinsLabel(trend)} por vídeo).${longer} «Na minha foto», em qualidade máxima, custa ${coinsLabel(base)}.`;
+  return `Contamos vídeos «No vídeo do trend»${long && long > trend ? " até 8 segundos" : ""} (${coinsLabel(trend)} cada). Pode gastar as moedas em qualquer vídeo.`;
+}
+
+/** Compra de um só vídeo: o pacote que dá exatamente as moedas de um tipo de vídeo. null = é um combo. */
+export function singleVideoOf(pack: Pick<CoinPackage, "coins">, lines: PriceLine[] | null | undefined): { title: string; detail: string } | null {
+  const coins = coinsLabel(pack.coins);
+  const trend = trendCostOf(lines);
+  const long = longTrendCostOf(lines);
+  if (pack.coins === trend) return { title: "1 vídeo no trend", detail: long && long > trend ? `Trends até 8 segundos · ${coins}` : coins };
+  if (pack.coins === long) return { title: "1 vídeo num trend longo", detail: `Trends com mais de 8 segundos · ${coins}` };
+  if (pack.coins === baseCostOf(lines)) return { title: "1 vídeo na minha foto", detail: `Qualidade máxima · ${coins}` };
+  return null;
+}
+
+/** Separa a compra de um só vídeo dos combos, cada grupo do mais barato para o mais caro. */
+export function splitPacks<P extends Pick<CoinPackage, "coins" | "priceCents">>(packs: P[], lines: PriceLine[] | null | undefined): { singles: P[]; combos: P[] } {
+  const sorted = [...packs].sort((a, b) => a.priceCents - b.priceCents);
+  return { singles: sorted.filter((p) => singleVideoOf(p, lines)), combos: sorted.filter((p) => !singleVideoOf(p, lines)) };
+}
+
+/** O que comprar para o vídeo em curso: primeiro o mais barato que chega (só este vídeo), depois os combos. */
+export function packsForVideo<P extends Pick<CoinPackage, "code" | "coins" | "priceCents">>(packs: P[], lines: PriceLine[] | null | undefined, missing: number): { only: P | null; combos: P[] } {
+  const only = coveringPack(packs, missing);
+  return { only, combos: splitPacks(packs, lines).combos.filter((p) => p.code !== only?.code && p.coins >= missing) };
+}
+
+/** Preço de um vídeo: euros primeiro, e só quando esse valor se pode mesmo pagar por um vídeo; senão, o pacote mais barato que chega. */
+export function priceTag(coins: number | null | undefined, packs: CoinPackage[] | null | undefined): string {
+  if (coins == null) return "";
+  const pack = coveringPack(packs, coins);
+  if (!pack) return coinsLabel(coins);
+  return pack.coins === coins ? `${formatEur(pack.priceCents)} · ${coinsLabel(coins)}` : `${coinsLabel(coins)} · pacote desde ${formatEur(pack.priceCents)}`;
 }
 
 /** Moedas do modo "No vídeo do trend". Depende da trend (pessoas marcadas e duração), nunca da opção que está tocada no ecrã. */
@@ -80,22 +102,30 @@ export interface PurchaseNeed {
   missing?: number;
 }
 
-/** Pacote com que a compra abre: o que a pessoa tocou; senão o mais barato que chega para o vídeo; sem vídeo, o mais barato. */
-export function initialPack<P extends Pick<CoinPackage, "code" | "coins" | "priceCents">>(packs: P[], need: PurchaseNeed & { packCode?: string }): P | null {
-  return packs.find((p) => p.code === need.packCode) ?? coveringPack(packs, need.missing ?? need.cost ?? 0);
+/** Moedas que faltam para o vídeo em curso; 0 = não há vídeo em curso, ou o saldo já chega. */
+export function missingFor(need: PurchaseNeed): number {
+  return need.missing ?? need.cost ?? 0;
 }
 
-/** Textos de um pacote na janela de compra. `baseCost` (o vídeo recomendado) só conta vídeos quando não há um vídeo em curso. */
-export function packTexts(pack: Pick<CoinPackage, "coins" | "priceCents">, need: PurchaseNeed, baseCost: number | null): { title: string; detail: string } {
+/** Pacote com que a compra abre: o que a pessoa tocou; senão o mais barato que chega para o vídeo; sem vídeo, o do vídeo recomendado. */
+export function initialPack<P extends Pick<CoinPackage, "code" | "coins" | "priceCents">>(packs: P[], need: PurchaseNeed & { packCode?: string }, recommendedCost: number | null = null): P | null {
+  return packs.find((p) => p.code === need.packCode) ?? coveringPack(packs, missingFor(need) || recommendedCost || 0);
+}
+
+/** Texto da compra "só este vídeo": conta com o saldo, por isso as moedas que sobram são as compradas menos as que faltavam. */
+export function onlyThisVideoText(pack: Pick<CoinPackage, "coins">, need: PurchaseNeed): { title: string; detail: string } {
+  const missing = missingFor(need);
+  if (pack.coins < missing) return { title: coinsLabel(pack.coins), detail: `Não chega: este vídeo precisa de ${coinsLabel(need.cost ?? missing)}` };
+  const left = pack.coins - missing;
+  const withBalance = need.cost !== undefined && pack.coins < need.cost ? " · com o seu saldo, chega" : "";
+  return { title: "Só este vídeo", detail: `${coinsLabel(pack.coins)}${withBalance}${left > 0 ? ` · sobram ${coinsLabel(left)}` : ""}` };
+}
+
+/** Textos de um combo: quantos vídeos de `cost` moedas dá e a quanto sai cada um. */
+export function packTexts(pack: Pick<CoinPackage, "coins" | "priceCents">, cost: number | null): { title: string; detail: string } {
   const coins = coinsLabel(pack.coins);
-  if (need.cost && pack.coins < (need.missing ?? need.cost)) {
-    return { title: coins, detail: `Não chega: este vídeo precisa de ${coinsLabel(need.cost)}` };
-  }
-  const cost = need.cost ?? baseCost;
-  if (!cost || videosIn(pack.coins, cost) === 0) {
-    // Sozinho o pacote não dá um vídeo inteiro, mas com o saldo pode dar: nunca se mostra "0 vídeos" nem um preço por vídeo.
-    return { title: coins, detail: need.missing ? "Com o seu saldo, chega para este vídeo" : "IVA incluído" };
-  }
+  // Sem preço por vídeo, ou se o pacote não dá um vídeo inteiro: nunca se mostra "0 vídeos" nem um preço por vídeo.
+  if (!cost || videosIn(pack.coins, cost) === 0) return { title: coins, detail: "IVA incluído" };
   const left = leftoverCoins(pack.coins, cost);
   return {
     title: videosLabel(videosIn(pack.coins, cost)),

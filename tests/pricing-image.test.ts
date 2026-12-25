@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fitWithin, isAllowedName, MAX_EDGE, portraitCrop, sniffImage, validatePhotoFile } from "@/lib/image";
 import { isDraftFresh } from "@/lib/photo-store";
-import { baseCostOf, entryPack, perVideoCents, videosIn } from "@/lib/pricing";
+import { baseCostOf, perVideoCents, videosIn } from "@/lib/pricing";
 
 const packs = [
   { code: "PRO", name: "Pro", coins: 500, priceCents: 2199, currency: "eur" },
@@ -19,9 +19,7 @@ describe("pacotes em vídeos e preço por vídeo", () => {
     expect(perVideoCents(packs[0]!, 30)).toBe(132);
     expect(perVideoCents(packs[2]!, 30)).toBe(127);
   });
-  it("pacote de entrada é o mais barato; custo base vem do /pricing", () => {
-    expect(entryPack(packs)?.code).toBe("STARTER");
-    expect(entryPack([])).toBeNull();
+  it("custo base vem do /pricing", () => {
     expect(baseCostOf([{ jobType: "MOTION_TRANSFER", coins: 30 }])).toBe(30);
     expect(baseCostOf(null)).toBeNull();
   });
