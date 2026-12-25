@@ -5,7 +5,7 @@ import { GridSkeleton } from "@/components/Skeletons";
 import { TemplateCard } from "@/components/TemplateCard";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { PackGrid } from "@/components/PackGrid";
-import { trendCostOf, baseCostOf, entryPack, perVideoCents } from "@/lib/pricing";
+import { entryPack, packVideoCostOf, perVideoCents } from "@/lib/pricing";
 import { categoryLabel } from "@/lib/categories";
 import { formatEur } from "@/lib/format";
 import { messageFor } from "@/lib/errors";
@@ -16,9 +16,9 @@ export default function Landing() {
   const templates = useResource((s) => getTemplates(s), []);
   const packs = useResource(() => getCoinPackages(), []);
   const pricing = useResource(() => getPricing(), []);
-  const base = baseCostOf(pricing.data);
+  const videoCost = packVideoCostOf(pricing.data);
   const entry = entryPack(packs.data);
-  const proofs = [entry && base ? `≈ ${formatEur(perVideoCents(entry, base))} por vídeo` : null, "Paga com MB WAY", "Se falhar, não paga"].filter((x): x is string => x !== null);
+  const proofs = [entry && videoCost && entry.coins >= videoCost ? `≈ ${formatEur(perVideoCents(entry, videoCost))} por vídeo` : null, "Paga com MB WAY", "Se falhar, não paga"].filter((x): x is string => x !== null);
   const hasTemplates = (templates.data?.length ?? 0) > 0;
   const [cat, setCat] = useState("todas");
 
@@ -109,7 +109,7 @@ export default function Landing() {
         <section className="blk" aria-labelledby="pacotes">
           <h2 id="pacotes">Pacotes de moedas</h2>
           <p className="muted small">Preços finais, em euros, com IVA incluído.</p>
-          <PackGrid packs={packs.data} baseCost={base} trendCost={trendCostOf(pricing.data)} />
+          <PackGrid packs={packs.data} prices={pricing.data} />
         </section>
       )}
 

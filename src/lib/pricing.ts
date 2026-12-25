@@ -1,4 +1,4 @@
-import type { CoinPackage, PriceLine } from "@/lib/api/types";
+import type { CoinPackage, PriceLine, TemplateView } from "@/lib/api/types";
 import { coinsLabel, formatEur } from "@/lib/format";
 
 /** Verdade no backend: checkout de pagamento único e moedas sem data de validade (o email de compra diz o mesmo). */
@@ -30,9 +30,31 @@ export function trendCostOf(lines: PriceLine[] | null | undefined): number | nul
   return lines?.find((l) => l.jobType === "CHARACTER_REPLACE")?.coins ?? null;
 }
 
-/** Moedas do modo "No vídeo do trend". Depende de a trend ter pessoas marcadas, nunca da opção que está tocada no ecrã. */
-export function trendModeCost(prices: Record<string, number>, hasPeople: boolean): number | null {
-  return (hasPeople ? prices.CHARACTER_REPLACE : prices.PERSON_SWAP) ?? null;
+/** O mesmo, nas trends com mais de 8 segundos. */
+export function longTrendCostOf(lines: PriceLine[] | null | undefined): number | null {
+  return lines?.find((l) => l.jobType === "CHARACTER_REPLACE_LONG")?.coins ?? null;
+}
+
+/** O vídeo com que se contam os pacotes: o recomendado ("No vídeo do trend"); sem ele, o vídeo na própria foto. */
+export function packVideoCostOf(lines: PriceLine[] | null | undefined): number | null {
+  return trendCostOf(lines) ?? baseCostOf(lines);
+}
+
+/** Diz que vídeo é que os pacotes contam. null = só há um preço, nada a explicar. */
+export function packCountNote(lines: PriceLine[] | null | undefined): string | null {
+  const trend = trendCostOf(lines);
+  const base = baseCostOf(lines);
+  if (!trend || !base) return null;
+  const long = longTrendCostOf(lines);
+  const upTo = long && long > trend ? ", até 8 segundos" : "";
+  const longer = upTo ? ` As trends mais longas custam ${coinsLabel(long ?? 0)}.` : "";
+  return `Contagem com «No vídeo do trend»${upTo} (${coinsLabel(trend)} por vídeo).${longer} «Na minha foto», em qualidade máxima, custa ${coinsLabel(base)}.`;
+}
+
+/** Moedas do modo "No vídeo do trend". Depende da trend (pessoas marcadas e duração), nunca da opção que está tocada no ecrã. */
+export function trendModeCost(prices: Record<string, number>, trend: Pick<TemplateView, "people" | "pickCoins"> | null | undefined): number | null {
+  if (!trend?.people?.length) return prices.PERSON_SWAP ?? null;
+  return trend.pickCoins ?? prices.CHARACTER_REPLACE ?? null;
 }
 
 /** Pacote mais barato que chega para `need` moedas; se nenhum chegar, o maior. */
@@ -63,7 +85,7 @@ export function initialPack<P extends Pick<CoinPackage, "code" | "coins" | "pric
   return packs.find((p) => p.code === need.packCode) ?? coveringPack(packs, need.missing ?? need.cost ?? 0);
 }
 
-/** Textos de um pacote na janela de compra. `baseCost` só conta vídeos quando não há um vídeo em curso. */
+/** Textos de um pacote na janela de compra. `baseCost` (o vídeo recomendado) só conta vídeos quando não há um vídeo em curso. */
 export function packTexts(pack: Pick<CoinPackage, "coins" | "priceCents">, need: PurchaseNeed, baseCost: number | null): { title: string; detail: string } {
   const coins = coinsLabel(pack.coins);
   if (need.cost && pack.coins < (need.missing ?? need.cost)) {

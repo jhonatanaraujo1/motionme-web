@@ -144,10 +144,12 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   }
   // O roteiro (MOTION_TRANSFER_SCRIPT) está escondido: cobrava mais moedas e o texto não chega ao fornecedor (memory/decisions.md, ADR-040).
   const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
-  const videoPrice = trendModeCost(prices, people.length > 0);
+  const videoPrice = trendModeCost(prices, tpl);
   const watermark = features.data?.watermark ?? null;
   const withScenery = !swapOn && scenery.trim().length > 0;
-  const cost = costOf(prices, jobType, withScenery);
+  /** O que o backend cobra: na escolha de pessoa depende da trend (duração), no resto só do tipo de vídeo. */
+  const chargeOf = (p: Record<string, number>) => (pickOn ? trendModeCost(p, tpl) : costOf(p, jobType, withScenery));
+  const cost = chargeOf(prices);
   const hasPhoto = pickOn ? filled.length > 0 : photo !== null || reuseAssetId !== null;
   const busy = phase !== "idle";
 
@@ -221,7 +223,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     try {
       const [bal, lines] = await Promise.all([app.refreshBalance(), getPricing()]);
       fresh = Object.fromEntries(lines.map((l) => [l.jobType, l.coins]));
-      const need = costOf(fresh, jobType, withScenery);
+      const need = chargeOf(fresh);
       if (need !== null && bal !== null && bal < need) {
         app.openPurchase({ missing: need - bal, cost: need, beforeRedirect: savePhoto });
         return;
@@ -297,7 +299,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
       setPhase("idle");
       if (e instanceof ApiError && e.code === "INSUFFICIENT_COINS") {
         const bal = await app.refreshBalance();
-        const need = costOf(fresh, jobType, withScenery) ?? 0;
+        const need = chargeOf(fresh) ?? 0;
         app.openPurchase({ missing: bal !== null ? Math.max(need - bal, 0) : undefined, cost: need || undefined, beforeRedirect: savePhoto });
         return;
       }

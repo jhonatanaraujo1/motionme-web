@@ -6,14 +6,12 @@ import { useApp } from "@/context/app";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
 import { PackGrid } from "@/components/PackGrid";
-import { trendCostOf, baseCostOf } from "@/lib/pricing";
 import { useResource } from "@/lib/use-resource";
 
 export default function PricesPage() {
   const { status, openLogin, openPurchase } = useApp();
   const packs = useResource(() => getCoinPackages(), []);
   const pricing = useResource(() => getPricing(), []);
-  const base = baseCostOf(pricing.data);
 
   return (
     <div className="wrap" style={{ maxWidth: 860 }}>
@@ -24,7 +22,7 @@ export default function PricesPage() {
 
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
       {packs.data && (
-        <PackGrid packs={packs.data} baseCost={base} trendCost={trendCostOf(pricing.data)} />
+        <PackGrid packs={packs.data} prices={pricing.data} />
       )}
       {packs.data && (
         <p className="mt2">

@@ -7,7 +7,7 @@ import { useApp } from "@/context/app";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, formatEur } from "@/lib/format";
-import { trendCostOf, baseCostOf, PAY_ONCE_NOTE, perVideoCents, videosIn } from "@/lib/pricing";
+import { packCountNote, packTexts, packVideoCostOf, PAY_ONCE_NOTE } from "@/lib/pricing";
 import { useResource } from "@/lib/use-resource";
 
 /** Moedas: saldo, tabela de preços (comprar) e histórico de compras. Os pagamentos reais só entram pelo webhook do Stripe. */
@@ -15,7 +15,8 @@ export default function CoinsPage() {
   const { status, balance, openLogin, openPurchase } = useApp();
   const packs = useResource(() => getCoinPackages(), []);
   const pricing = useResource(() => getPricing(), []);
-  const base = baseCostOf(pricing.data);
+  const videoCost = packVideoCostOf(pricing.data);
+  const note = packCountNote(pricing.data);
 
   if (status === "anon") {
     return (
@@ -42,22 +43,16 @@ export default function CoinsPage() {
       </h2>
       <p className="muted small">Euros, IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas. {PAY_ONCE_NOTE}</p>
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
-      {base && (trendCostOf(pricing.data) ?? 0) > base && (
-        <p className="muted small">
-          Contagem para um vídeo na sua foto ({coinsLabel(base)}). No vídeo do trend, escolhendo a pessoa, custa {coinsLabel(trendCostOf(pricing.data) ?? 0)}.
-        </p>
-      )}
+      {note && <p className="muted small">{note}</p>}
       {packs.data && (
         <div className="packs wide mt">
           {[...packs.data]
             .sort((a, b) => a.coins - b.coins)
-            .map((p) => (
+            .map((p) => ({ p, ...packTexts(p, {}, videoCost) }))
+            .map(({ p, title, detail }) => (
               <div key={p.code} className="pack" style={{ cursor: "default" }}>
-                <div className="vids">{base ? `${videosIn(p.coins, base)} vídeos` : coinsLabel(p.coins)}</div>
-                <div className="small muted">
-                  {coinsLabel(p.coins)}
-                  {base ? ` · ≈ ${formatEur(perVideoCents(p, base))} por vídeo` : ""}
-                </div>
+                <div className="vids">{title}</div>
+                <div className="small muted">{detail}</div>
                 <div className="price">{formatEur(p.priceCents)}</div>
                 <div className="small tert">IVA incluído</div>
               </div>

@@ -8,7 +8,7 @@ import { checkout, getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import type { CoinPackage } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { formatEur } from "@/lib/format";
-import { initialPack, packTexts, PAY_ONCE_NOTE, type PurchaseNeed } from "@/lib/pricing";
+import { initialPack, packTexts, packVideoCostOf, PAY_ONCE_NOTE, type PurchaseNeed } from "@/lib/pricing";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { isStripeCheckoutUrl } from "@/lib/safe-redirect";
 import { nowMs, writeSession } from "@/lib/storage";
@@ -45,7 +45,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       })
       .catch((e: unknown) => live && setLoadError(messageFor(e)));
     getPricing()
-      .then((lines) => live && setBaseCost(lines.find((l) => l.jobType === "MOTION_TRANSFER")?.coins ?? null))
+      .then((lines) => live && setBaseCost(packVideoCostOf(lines)))
       .catch(() => undefined);
     return () => {
       live = false;

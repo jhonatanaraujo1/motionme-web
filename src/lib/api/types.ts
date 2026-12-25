@@ -18,6 +18,8 @@ export interface TemplateView {
   people?: PersonView[];
   /** Quantas dessas pessoas se podem trocar de uma vez, cada uma com a sua foto (0/ausente = sem escolha de pessoa). */
   maxPeople?: number;
+  /** Moedas de "No vídeo do trend" nesta trend (os vídeos com mais de 8 s custam mais). É o que o backend cobra. */
+  pickCoins?: number | null;
 }
 
 /** Uma pessoa do vídeo do trend. `thumbUrl` é um caminho do nosso próprio site (/pessoas/….jpg). */
