@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ownPreviewPath } from "@/lib/previews";
 import { isHttpsUrl } from "@/lib/safe-redirect";
 
 const DEV_PREVIEWS = new Set(["danca-viral", "noite-de-gala"]);
@@ -41,8 +42,10 @@ export function PreviewVideo({
   const [silent, setSilent] = useState(true);
   // Producao: so https (CDN). Dev local: videos de teste em /dev-previews/<slug>.mp4 (pasta fora do deploy, ver .vercelignore).
   const dev = process.env.NODE_ENV !== "production" && DEV_PREVIEWS.has(seed);
-  const url = dev ? `/dev-previews/${seed}.mp4` : src;
-  const ok = isHttpsUrl(url) || dev;
+  // As amostras do nosso site abrem sempre no domínio atual (o catálogo guarda o endereço de quando foram publicadas).
+  const own = ownPreviewPath(src);
+  const url = dev ? `/dev-previews/${seed}.mp4` : (own ?? src);
+  const ok = dev || own !== null || isHttpsUrl(url);
   const playable = ok && !failed;
 
   useEffect(() => {

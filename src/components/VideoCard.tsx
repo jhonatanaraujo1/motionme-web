@@ -10,6 +10,7 @@ import type { JobView, TemplateView } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, daysUntil, formatDate } from "@/lib/format";
 import { isHttpsUrl } from "@/lib/safe-redirect";
+import { site } from "@/lib/site";
 import { REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
 
 const STEPS = ["Enviado", "Na fila", "A gerar", "Pronto"];
@@ -64,7 +65,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
                 <i key={s} className={i < 3 ? "on" : "cur"} />
               ))}
             </div>
-            <span className="small muted">O vídeo já está gerado. Estamos a prepará-lo (marca MotionMe). Demora poucos segundos: atualize a página.</span>
+            <span className="small muted">O vídeo já está gerado. Estamos a prepará-lo (marca {site.name}). Demora poucos segundos: atualize a página.</span>
           </>
         )}
 

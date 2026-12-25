@@ -16,6 +16,7 @@ import { coveringPack, entryPack, perVideoCents, trendModeCost } from "@/lib/pri
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
+import { site } from "@/lib/site";
 import { readSession, REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
 import { useResource } from "@/lib/use-resource";
 
@@ -554,7 +555,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               <textarea id="scenery" className="field" value={scenery} maxLength={500} onChange={(e) => setScenery(e.target.value)} placeholder="Ex.: uma praça de Lisboa ao pôr do sol" />
             </details>
           </section>)}
-          {watermark === "ALL" && <p className="note">Os vídeos levam a marca MotionMe no canto. Ao descarregar, o ficheiro mantém a marca.</p>}
+          {watermark === "ALL" && <p className="note">Os vídeos levam a marca {site.name} no canto. Ao descarregar, o ficheiro mantém a marca.</p>}
           {error && <Alert kind="err">{error}</Alert>}
         </div>
       </div>
@@ -574,7 +575,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           </button>
           {previewOn && (
             <button type="button" className="link-btn block-link" disabled={busy} onClick={() => void tryPreview()}>
-              Experimentar grátis · 1 por conta{watermark === "ALL" || watermark === "PREVIEW" ? " · com marca MotionMe" : ""}
+              Experimentar grátis · 1 por conta{watermark === "ALL" || watermark === "PREVIEW" ? ` · com marca ${site.name}` : ""}
             </button>
           )}
           <p className="trust">Se falhar, não paga · IVA incluído · As suas fotos e vídeos são privados.</p>
