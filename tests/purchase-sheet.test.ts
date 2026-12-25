@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { PackGrid } from "@/components/PackGrid";
 import { PackOptions, PurchaseSheet } from "@/components/PurchaseSheet";
-import { initialPack, packCountNote, packVideoCostOf, priceTag, splitPacks, trendModeCost } from "@/lib/pricing";
+import { initialPack, normalIsCheaper, packCountNote, packVideoCostOf, priceTag, splitPacks, trendModeCost } from "@/lib/pricing";
 
 vi.mock("@/context/app", () => ({ useApp: () => ({ status: "anon", openLogin: () => undefined, openPurchase: () => undefined }) }));
 
@@ -103,6 +103,20 @@ describe("preço mostrado em cada vídeo", () => {
     expect(text(priceTag(40, packs))).toBe("40 moedas · pacote desde 3,00 €");
     expect(priceTag(40, null)).toBe("40 moedas");
     expect(priceTag(null, packs)).toBe("");
+  });
+});
+
+describe("qualidade «Normal»", () => {
+  const prices = { MOTION_TRANSFER: 65, MOTION_TRANSFER_STD: 40 };
+  it("não se oferece quando se paga o mesmo que pela máxima", () => {
+    expect(normalIsCheaper(prices, packs)).toBe(false);
+  });
+  it("volta sozinha se um dia houver um pacote mais barato para ela", () => {
+    expect(normalIsCheaper(prices, [...packs, { code: "NORMAL_1", name: "Normal", coins: 40, priceCents: 199, currency: "eur" }])).toBe(true);
+  });
+  it("sem pacotes ou sem preços, não se oferece", () => {
+    expect(normalIsCheaper(prices, null)).toBe(false);
+    expect(normalIsCheaper({ MOTION_TRANSFER: 65 }, packs)).toBe(false);
   });
 });
 

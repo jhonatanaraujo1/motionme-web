@@ -59,6 +59,14 @@ export function splitPacks<P extends Pick<CoinPackage, "coins" | "priceCents">>(
   return { singles: sorted.filter((p) => singleVideoOf(p, lines)), combos: sorted.filter((p) => !singleVideoOf(p, lines)) };
 }
 
+/** "Normal" só se oferece quando fica mesmo mais barato do que a qualidade máxima: pelo mesmo dinheiro ninguém escolhe a pior. */
+export function normalIsCheaper(prices: Record<string, number>, packs: CoinPackage[] | null | undefined): boolean {
+  if (prices.MOTION_TRANSFER_STD == null || prices.MOTION_TRANSFER == null) return false;
+  const normal = coveringPack(packs, prices.MOTION_TRANSFER_STD);
+  const max = coveringPack(packs, prices.MOTION_TRANSFER);
+  return normal !== null && max !== null && normal.priceCents < max.priceCents;
+}
+
 /** O que comprar para o vídeo em curso: primeiro o mais barato que chega (só este vídeo), depois os combos. */
 export function packsForVideo<P extends Pick<CoinPackage, "code" | "coins" | "priceCents">>(packs: P[], lines: PriceLine[] | null | undefined, missing: number): { only: P | null; combos: P[] } {
   const only = coveringPack(packs, missing);

@@ -12,7 +12,7 @@ import { createGeneration, createPreview, type CreateGenerationInput, getCoinPac
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { coinsLabel } from "@/lib/format";
-import { priceTag, trendModeCost } from "@/lib/pricing";
+import { normalIsCheaper, priceTag, trendModeCost } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
@@ -144,7 +144,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     if (s) slotViews[p.id] = "photo" in s ? { kind: "photo", url: s.photo.url } : { kind: "reuse" };
   }
   // O roteiro (MOTION_TRANSFER_SCRIPT) está escondido: cobrava mais moedas e o texto não chega ao fornecedor (memory/decisions.md, ADR-040).
-  const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
+  const qualityOn = !swapOn && normalIsCheaper(prices, packs.data);
+  const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : qualityOn && quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
   const videoPrice = trendModeCost(prices, tpl);
   const watermark = features.data?.watermark ?? null;
   const withScenery = !swapOn && scenery.trim().length > 0;
@@ -446,7 +447,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
                   <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
-                  <span className="small tert">Melhor com uma foto de corpo inteiro ou meio corpo.</span>
+                  <span className="small tert">{qualityOn ? "" : "Qualidade máxima (1080p). "}Melhor com uma foto de corpo inteiro ou meio corpo.</span>
                   {prices.MOTION_TRANSFER != null && <span className="mode-price">{priceTag(prices.MOTION_TRANSFER, packs.data)}</span>}
                 </button>
               </div>
@@ -461,13 +462,13 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </Link>
             </div>
           )}
-          {!swapOn && prices.MOTION_TRANSFER_STD != null && prices.MOTION_TRANSFER != null && (
+          {qualityOn && (
             <section aria-labelledby="passo-qualidade">
               <h3 id="passo-qualidade">Qualidade</h3>
               <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade" onKeyDown={onRadioKeys}>
                 {([
-                  ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER],
-                  ["normal", "Normal", "720p. Bom para experimentar uma trend.", prices.MOTION_TRANSFER_STD],
+                  ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER ?? null],
+                  ["normal", "Normal", "720p. Bom para experimentar uma trend.", prices.MOTION_TRANSFER_STD ?? null],
                 ] as const).map(([id, title, desc, coins]) => (
                   <button key={id} type="button" role="radio" aria-checked={quality === id} tabIndex={quality === id ? 0 : -1} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => setQuality(id)}>
                     <strong>{title}</strong>
