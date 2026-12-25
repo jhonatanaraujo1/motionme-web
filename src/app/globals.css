@@ -107,7 +107,7 @@ section.blk>h2{margin-bottom:8px}
 
 /* packs */
 .packs{display:grid;gap:16px;margin-top:24px}
-@media(min-width:720px){.packs.wide{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:720px){.packs.wide{grid-template-columns:repeat(3,1fr)}.packs.wide.two{grid-template-columns:repeat(2,1fr)}}
 .pack{position:relative;text-align:left;background:var(--n900);border:2px solid var(--n600);border-radius:16px;padding:20px;transition:all 150ms var(--ease);display:block;width:100%;min-height:64px;color:inherit;font:inherit;cursor:pointer}
 .pack:active,.card:active,.chip:active,.mode-card:active{transform:scale(.985)}
 .pack:hover{border-color:var(--v500)}

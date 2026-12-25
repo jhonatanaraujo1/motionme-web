@@ -5,6 +5,9 @@ import type { CoinPackage, PriceLine } from "@/lib/api/types";
 import { formatEur } from "@/lib/format";
 import { packCountNote, packTexts, packVideoCostOf, PAY_ONCE_NOTE, singleVideoOf, splitPacks } from "@/lib/pricing";
 
+/** Número par de cartões: duas colunas, para nenhum ficar sozinho numa linha. */
+const gridClass = (n: number) => `packs wide${n % 2 === 0 ? " two" : ""}`;
+
 /**
  * Preços (landing, /precos e /moedas): primeiro um só vídeo, depois os combos. Cada cartão é um botão: abre a compra com
  * aquele pacote (ou o login). Os números vêm do backend; aqui é só apresentação.
@@ -34,14 +37,14 @@ export function PackGrid({ packs, prices }: { packs: CoinPackage[]; prices: Pric
       {singles.length > 0 && (
         <>
           <h3 className="mt2">Só um vídeo</h3>
-          <div className="packs wide">{singles.map((p) => card(p, singleVideoOf(p, prices) ?? packTexts(p, null)))}</div>
+          <div className={gridClass(singles.length)}>{singles.map((p) => card(p, singleVideoOf(p, prices) ?? packTexts(p, null)))}</div>
         </>
       )}
       {combos.length > 0 && (
         <>
           {singles.length > 0 && <h3 className="mt2">Combos: cada vídeo sai mais barato</h3>}
           {note && <p className="small muted">{note}</p>}
-          <div className="packs wide">{combos.map((p) => card(p, packTexts(p, videoCost)))}</div>
+          <div className={gridClass(combos.length)}>{combos.map((p) => card(p, packTexts(p, videoCost)))}</div>
         </>
       )}
     </>

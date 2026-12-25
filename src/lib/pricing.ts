@@ -49,7 +49,8 @@ export function singleVideoOf(pack: Pick<CoinPackage, "coins">, lines: PriceLine
   const long = longTrendCostOf(lines);
   if (pack.coins === trend) return { title: "1 vídeo no trend", detail: long && long > trend ? `Trends até 8 segundos · ${coins}` : coins };
   if (pack.coins === long) return { title: "1 vídeo num trend longo", detail: `Trends com mais de 8 segundos · ${coins}` };
-  if (pack.coins === baseCostOf(lines)) return { title: "1 vídeo na minha foto", detail: `Qualidade máxima · ${coins}` };
+  if (pack.coins === baseCostOf(lines)) return { title: "1 vídeo na minha foto", detail: `Qualidade máxima (1080p) · ${coins}` };
+  if (pack.coins === lines?.find((l) => l.jobType === "MOTION_TRANSFER_STD")?.coins) return { title: "1 vídeo na minha foto", detail: `Qualidade normal (720p) · ${coins}` };
   return null;
 }
 

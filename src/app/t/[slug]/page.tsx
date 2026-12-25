@@ -144,7 +144,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     if (s) slotViews[p.id] = "photo" in s ? { kind: "photo", url: s.photo.url } : { kind: "reuse" };
   }
   // O roteiro (MOTION_TRANSFER_SCRIPT) está escondido: cobrava mais moedas e o texto não chega ao fornecedor (memory/decisions.md, ADR-040).
-  const qualityOn = !swapOn && normalIsCheaper(prices, packs.data);
+  const normalOn = normalIsCheaper(prices, packs.data);
+  const qualityOn = !swapOn && normalOn;
   const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : qualityOn && quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
   const videoPrice = trendModeCost(prices, tpl);
   const watermark = features.data?.watermark ?? null;
@@ -447,8 +448,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
                   <strong>Na minha foto</strong>
                   <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
-                  <span className="small tert">{qualityOn ? "" : "Qualidade máxima (1080p). "}Melhor com uma foto de corpo inteiro ou meio corpo.</span>
-                  {prices.MOTION_TRANSFER != null && <span className="mode-price">{priceTag(prices.MOTION_TRANSFER, packs.data)}</span>}
+                  <span className="small tert">{normalOn ? "" : "Qualidade máxima (1080p). "}Melhor com uma foto de corpo inteiro ou meio corpo.</span>
+                  {prices.MOTION_TRANSFER != null && <span className="mode-price">{normalOn ? `Desde ${priceTag(prices.MOTION_TRANSFER_STD, packs.data)}` : priceTag(prices.MOTION_TRANSFER, packs.data)}</span>}
                 </button>
               </div>
             </section>
