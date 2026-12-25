@@ -12,7 +12,7 @@ import { createGeneration, createPreview, type CreateGenerationInput, getCoinPac
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { coinsLabel, formatEur } from "@/lib/format";
-import { coveringPack, entryPack, perVideoCents } from "@/lib/pricing";
+import { coveringPack, entryPack, perVideoCents, trendModeCost } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
@@ -43,11 +43,10 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [scenery, setScenery] = useState("");
-  const [script, setScript] = useState("");
   // "photo" = a dança entra na minha foto (cenário da foto). "video" = eu entro no vídeo do trend (cenário do vídeo).
   // Por defeito "video": é o que se vende (a minha pessoa dentro do vídeo da trend). Só tem efeito onde a trend suporta a troca (swapOn).
   const [mode, setMode] = useState<"photo" | "video">("video");
-  // "max" = Kling Pro 1080p; "normal" = Std 720p, mais barato. O roteiro so existe em qualidade maxima.
+  // "max" = Kling Pro 1080p; "normal" = Std 720p, mais barato.
   const [quality, setQuality] = useState<"max" | "normal">("max");
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +100,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           setPhoto({ blob: draft.blob, name: draft.name, url: URL.createObjectURL(draft.blob) });
         }
         setScenery(draft.scenery);
-        setScript(draft.script);
       }
     })();
     return () => {
@@ -144,8 +142,9 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     const s = slots[p.id];
     if (s) slotViews[p.id] = "photo" in s ? { kind: "photo", url: s.photo.url } : { kind: "reuse" };
   }
-  const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : script.trim() ? "MOTION_TRANSFER_SCRIPT" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
-  const videoPrice = pickOn ? prices.CHARACTER_REPLACE : prices.PERSON_SWAP;
+  // O roteiro (MOTION_TRANSFER_SCRIPT) está escondido: cobrava mais moedas e o texto não chega ao fornecedor (memory/decisions.md, ADR-040).
+  const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
+  const videoPrice = trendModeCost(prices, people.length > 0);
   const watermark = features.data?.watermark ?? null;
   const withScenery = !swapOn && scenery.trim().length > 0;
   const cost = costOf(prices, jobType, withScenery);
@@ -156,8 +155,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   function draftToSave(): Parameters<typeof saveDraft>[0] | null {
     const fromSlots = Object.entries(slots).flatMap(([personId, s]) => ("photo" in s ? [{ personId, blob: s.photo.blob, name: s.photo.name }] : []));
     const first = fromSlots[0];
-    if (pickOn && first) return { blob: first.blob, name: first.name, slug, scenery, script, slots: fromSlots };
-    if (photo) return { blob: photo.blob, name: photo.name, slug, scenery, script };
+    if (pickOn && first) return { blob: first.blob, name: first.name, slug, scenery, slots: fromSlots };
+    if (photo) return { blob: photo.blob, name: photo.name, slug, scenery };
     return null;
   }
 
@@ -168,7 +167,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     const id = setTimeout(() => void saveDraft(d), 400);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, slots, pickOn, scenery, script, slug]);
+  }, [photo, slots, pickOn, scenery, slug]);
 
   // Quem já tinha escolhido uma foto antes de ligar a escolha de pessoa (ou vem de "Refazer") não a perde: vai para a primeira pessoa.
   const firstPersonId = people[0]?.id ?? null;
@@ -286,7 +285,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           photoAssetId: assetId,
           templateId: tpl.id,
           sceneryPrompt: swapOn ? undefined : scenery.trim() || undefined,
-          script: swapOn ? undefined : script.trim() || undefined,
         };
       }
       setPhase("creating");
@@ -437,7 +435,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
                 <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
                   <strong>No vídeo do trend <span className="small tert">· Recomendado</span></strong>
-                  {pickOn ? (
+                  {people.length > 0 ? (
                     // Com a escolha de pessoa o resultado é uma troca de personagem: nao se promete a roupa (ainda nao medida).
                     <span className="small">
                       {people.length > 1 ? (
@@ -468,7 +466,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </Link>
             </div>
           )}
-          {!swapOn && !script.trim() && prices.MOTION_TRANSFER_STD != null && prices.MOTION_TRANSFER != null && (
+          {!swapOn && prices.MOTION_TRANSFER_STD != null && prices.MOTION_TRANSFER != null && (
             <section aria-labelledby="passo-qualidade">
               <h3 id="passo-qualidade">Qualidade</h3>
               <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade" onKeyDown={onRadioKeys}>
@@ -553,13 +551,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </label>
               <textarea id="scenery" className="field" value={scenery} maxLength={500} onChange={(e) => setScenery(e.target.value)} placeholder="Ex.: uma praça de Lisboa ao pôr do sol" />
             </details>
-            <details style={{ marginTop: 8, background: "none", border: 0, padding: 0 }}>
-              <summary>Adicionar roteiro</summary>
-              <label className="lbl" htmlFor="script">
-                Texto falado no vídeo
-              </label>
-              <textarea id="script" className="field" value={script} maxLength={2000} onChange={(e) => setScript(e.target.value)} />
-            </details>
           </section>)}
           {watermark === "ALL" && <p className="note">Os vídeos levam a marca MotionMe no canto. Ao descarregar, o ficheiro mantém a marca.</p>}
           {error && <Alert kind="err">{error}</Alert>}
@@ -571,7 +562,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           {status === "authed" && (
             <div className="row">
               <span>{balance !== null ? `Saldo: ${coinsLabel(balance)}` : "A carregar saldo…"}</span>
-              <button type="button" className="link-btn" onClick={() => app.openPurchase({ beforeRedirect: savePhoto })}>
+              <button type="button" className="link-btn" onClick={() => app.openPurchase({ missing: cost !== null && balance !== null ? Math.max(cost - balance, 0) : undefined, cost: cost ?? undefined, beforeRedirect: savePhoto })}>
                 Comprar moedas
               </button>
             </div>

@@ -3,7 +3,7 @@
 import { useApp } from "@/context/app";
 import type { CoinPackage } from "@/lib/api/types";
 import { coinsLabel, formatEur } from "@/lib/format";
-import { leftoverCoins, perVideoCents, videosIn, videosLabel } from "@/lib/pricing";
+import { leftoverCoins, PAY_ONCE_NOTE, perVideoCents, videosIn, videosLabel } from "@/lib/pricing";
 
 /**
  * Lista de pacotes (landing e /precos). Cada cartão é um botão: abre a compra com aquele pacote
@@ -14,6 +14,7 @@ export function PackGrid({ packs, baseCost, trendCost }: { packs: CoinPackage[];
   const sorted = [...packs].sort((a, b) => a.coins - b.coins);
   return (
     <>
+    <p className="small muted">{PAY_ONCE_NOTE}</p>
     {baseCost && trendCost && trendCost > baseCost ? (
       <p className="small muted">
         Contagem para um vídeo na sua foto ({coinsLabel(baseCost)}). No vídeo do trend, escolhendo a pessoa, custa {coinsLabel(trendCost)}.

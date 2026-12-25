@@ -7,7 +7,7 @@ import { useApp } from "@/context/app";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, formatEur } from "@/lib/format";
-import { trendCostOf, baseCostOf, perVideoCents, videosIn } from "@/lib/pricing";
+import { trendCostOf, baseCostOf, PAY_ONCE_NOTE, perVideoCents, videosIn } from "@/lib/pricing";
 import { useResource } from "@/lib/use-resource";
 
 /** Moedas: saldo, tabela de preços (comprar) e histórico de compras. Os pagamentos reais só entram pelo webhook do Stripe. */
@@ -40,7 +40,7 @@ export default function CoinsPage() {
       <h2 className="mt2" style={{ fontSize: 22 }}>
         Preços
       </h2>
-      <p className="muted small">Euros, IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas.</p>
+      <p className="muted small">Euros, IVA incluído. Cada vídeo mostra o custo em moedas antes de gerar. Se falhar, devolvemos as moedas. {PAY_ONCE_NOTE}</p>
       {packs.error != null && <Alert kind="err">{messageFor(packs.error)}</Alert>}
       {base && (trendCostOf(pricing.data) ?? 0) > base && (
         <p className="muted small">
