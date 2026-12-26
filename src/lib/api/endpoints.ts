@@ -62,7 +62,7 @@ export const setNotifications = (notifyReady: boolean) => api<void>("/me/notific
 export const createShare = (id: string) => api<{ token: string }>(`/generations/${encodeURIComponent(id)}/share`, { method: "POST" });
 export const revokeShare = (id: string) => api<void>(`/generations/${encodeURIComponent(id)}/share`, { method: "DELETE" });
 export const getShared = (token: string, signal?: AbortSignal) =>
-  api<{ videoUrl: string }>(`/public/share/${encodeURIComponent(token)}`, { auth: false, signal });
+  api<{ videoUrl: string; aiLabel?: boolean }>(`/public/share/${encodeURIComponent(token)}`, { auth: false, signal });
 
 /** Prévia grátis (1 por conta, com teto diário). `available` já tem em conta o teto, o email e se já foi usada. */
 export const getPreviewStatus = (signal?: AbortSignal) => api<{ available: boolean }>("/generations/preview-status", { signal });

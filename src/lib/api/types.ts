@@ -65,6 +65,8 @@ export interface JobView {
   expired: boolean;
   /** true = o vídeo já saiu do fornecedor e está a receber a marca MotionMe (segundos): ainda sem link, mas não está expirado. */
   finalizing?: boolean;
+  /** O ficheiro já leva "Gerado por IA" na imagem. Nos vídeos antigos não leva: o site escreve-o por cima. */
+  aiLabel?: boolean;
 }
 
 export interface AssetView {

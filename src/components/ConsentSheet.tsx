@@ -7,7 +7,7 @@ import { acceptConsent } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
 import type { ConsentStatus } from "@/lib/api/types";
 
-/** Consentimento v2 (texto vem do backend). Obrigatório antes da primeira geração; volta a pedir se a versão mudar. */
+/** Consentimento (texto e versão vêm do backend). Obrigatório antes da primeira geração; volta a pedir se a versão mudar. */
 export function ConsentSheet({ consent, onClose, onAccepted }: { consent: ConsentStatus; onClose: () => void; onAccepted: () => void }) {
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,12 +26,15 @@ export function ConsentSheet({ consent, onClose, onAccepted }: { consent: Consen
   }
 
   return (
-    <Sheet title="Antes de gerar o seu primeiro vídeo" onClose={onClose}>
+    <Sheet title="Antes de gerar o seu vídeo" onClose={onClose}>
       <div className="consent-text" tabIndex={0} aria-label="Texto do consentimento">
         {consent.text.split("\n").filter((l) => l.trim()).map((line, i) => (
           <p key={i}>{line}</p>
         ))}
       </div>
+      <p className="small muted">
+        Ver a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e os <a href="/termos" target="_blank" rel="noopener">Termos</a>.
+      </p>
       <Check checked={checked} onChange={setChecked}>
         Li e aceito.
       </Check>

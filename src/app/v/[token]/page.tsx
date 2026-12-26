@@ -32,7 +32,7 @@ export default function SharedVideoPage({ params }: { params: Promise<{ token: s
         <>
           <div className="pub-stage">
             <video src={url} controls playsInline preload="metadata" aria-label="Vídeo gerado por IA" />
-            <span className="ai">Gerado por IA</span>
+            {!video.data?.aiLabel && <span className="ai">Gerado por IA</span>}
           </div>
           <Alert kind="info">Este vídeo foi gerado por inteligência artificial.</Alert>
         </>

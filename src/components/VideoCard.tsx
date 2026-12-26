@@ -10,7 +10,6 @@ import type { JobView, TemplateView } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, daysUntil, formatDate } from "@/lib/format";
 import { isHttpsUrl } from "@/lib/safe-redirect";
-import { site } from "@/lib/site";
 import { REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
 import { stableVideoUrl } from "@/lib/video-url";
 
@@ -46,7 +45,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
         ) : (
           <PreviewVideo src={template?.previewUrl ?? ""} seed={template?.slug ?? job.id} />
         )}
-        <span className="ai">Gerado por IA</span>
+        {!(job.aiLabel && isHttpsUrl(videoUrl)) && <span className="ai">Gerado por IA</span>}
         {job.status !== "SUCCEEDED" && <span className="big">{title}</span>}
       </div>
 
@@ -71,7 +70,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
                 <i key={s} className={i < 3 ? "on" : "cur"} />
               ))}
             </div>
-            <span className="small muted">O vídeo já está gerado. Estamos a prepará-lo (marca {site.name}). Demora poucos segundos: atualize a página.</span>
+            <span className="small muted">O vídeo já está gerado. Estamos a prepará-lo para descarregar. Costuma demorar menos de um minuto e aparece aqui sozinho.</span>
           </>
         )}
 
