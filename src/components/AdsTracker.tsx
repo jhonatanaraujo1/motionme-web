@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { syncAdsConsent, trackPageView } from "@/lib/ads";
 import { getCookieChoice, subscribeCookieChoice } from "@/lib/cookie-consent";
+import { syncOrigin } from "@/lib/origin";
 
 export function AdsTracker() {
   const path = usePathname();
@@ -11,6 +12,7 @@ export function AdsTracker() {
 
   useEffect(() => {
     syncAdsConsent();
+    syncOrigin();
     if (choice === "all") trackPageView(path);
   }, [choice, path]);
 

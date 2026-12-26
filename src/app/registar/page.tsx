@@ -7,6 +7,7 @@ import { useApp } from "@/context/app";
 import { trackSignup } from "@/lib/ads";
 import { register, resendVerification } from "@/lib/api/endpoints";
 import { fieldMessages, messageFor } from "@/lib/errors";
+import { signupOrigin } from "@/lib/origin";
 import { maskNif, nifError } from "@/lib/validation/nif";
 import { passwordStrength, isEmail } from "@/lib/validation/password";
 import { maskPhone, phoneError, toE164 } from "@/lib/validation/phone";
@@ -58,6 +59,7 @@ export default function RegisterPage() {
         fullName: fullName.trim(),
         phone: toE164(phone),
         nif: nif.replace(/\s/g, "") || null,
+        origin: signupOrigin(),
         acceptTerms: true,
         adultDeclared: true,
         marketingOptIn: marketing,

@@ -1,4 +1,6 @@
 /** Tipos espelham os DTOs do backend (Dtos.kt, JobView, CoinPackage, PaymentView, TemplateView, LedgerEntry). */
+import type { SignupOrigin } from "@/lib/origin";
+
 export interface TemplateView {
   id: string;
   slug: string;
@@ -122,6 +124,8 @@ export interface RegisterPayload {
   fullName: string;
   phone: string | null;
   nif: string | null;
+  /** De que rede e vídeo veio (só com consentimento). */
+  origin?: SignupOrigin;
   acceptTerms: true;
   adultDeclared: true;
   marketingOptIn: boolean;
