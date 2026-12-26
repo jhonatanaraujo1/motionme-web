@@ -12,6 +12,7 @@ import { coinsLabel, daysUntil, formatDate } from "@/lib/format";
 import { isHttpsUrl } from "@/lib/safe-redirect";
 import { site } from "@/lib/site";
 import { REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
+import { stableVideoUrl } from "@/lib/video-url";
 
 const STEPS = ["Enviado", "Na fila", "A gerar", "Pronto"];
 
@@ -24,6 +25,11 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
   const soon = job.status === "SUCCEEDED" && !expired && left !== null && left <= 7;
   const title = template?.title ?? "Vídeo";
 
+  // O leitor mantém o endereço que já tem: a lista atualiza-se a cada 5 s com assinaturas novas e o vídeo recomeçava sempre.
+  const [playing, setPlaying] = useState(job.resultUrl);
+  const videoUrl = stableVideoUrl(playing, job.resultUrl);
+  if (videoUrl !== playing) setPlaying(videoUrl);
+
   function redo() {
     writeSession(REUSE_PHOTO_KEY, job.photoAssetId);
     router.push(template ? `/t/${encodeURIComponent(template.slug)}` : "/");
@@ -35,8 +41,8 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
   return (
     <article className="card" aria-label={`${title}: ${finalizing ? "a finalizar" : statusText(job, expired)}`}>
       <div className={`thumb${expired ? " expired" : ""}${template?.landscapePreview ? " contain" : ""}`}>
-        {job.status === "SUCCEEDED" && !expired && isHttpsUrl(job.resultUrl) ? (
-          <video src={job.resultUrl} controls playsInline preload="metadata" aria-label={`Vídeo gerado por IA: ${title}`} />
+        {job.status === "SUCCEEDED" && !expired && isHttpsUrl(videoUrl) ? (
+          <video src={videoUrl} controls playsInline preload="metadata" aria-label={`Vídeo gerado por IA: ${title}`} />
         ) : (
           <PreviewVideo src={template?.previewUrl ?? ""} seed={template?.slug ?? job.id} />
         )}
