@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Check } from "@/components/Fields";
+import { Alert } from "@/components/Fields";
 import { Sheet } from "@/components/Sheet";
 import { startCheckout } from "@/lib/ads";
 import { checkout, getCoinPackages, getPricing } from "@/lib/api/endpoints";
@@ -30,7 +30,6 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
   const [lines, setLines] = useState<PriceLine[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [waiver, setWaiver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,10 +53,11 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
   const chosen = packs?.find((p) => p.code === selected) ?? null;
 
   async function pay() {
-    if (!chosen || !waiver || busy) return;
+    if (!chosen || busy) return;
     setBusy(true);
     setError(null);
     try {
+      // true = aceitou no botão: a frase da renúncia está sempre visível por cima dele (ver #waiver). Sem essa frase não se pode enviar true.
       const { url } = await checkout(chosen.code, true);
       if (!isStripeCheckoutUrl(url)) throw new Error("unexpected checkout url");
       writeSession(RETURN_PATH_KEY, window.location.pathname);
@@ -92,11 +92,11 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       </p>
       <p className="small tert">Multibanco: a referência é gerada e as moedas só chegam quando o pagamento for confirmado.</p>
 
-      <Check checked={waiver} onChange={setWaiver}>
-        Quero as moedas já e perco o direito de livre resolução de 14 dias.
-      </Check>
+      <p className="small tert" id="waiver">
+        Ao carregar em «Pagar», pede as moedas de imediato e perde o direito de livre resolução de 14 dias.
+      </p>
       {error && <Alert kind="err">{error}</Alert>}
-      <button type="button" className="btn cta block" disabled={!chosen || !waiver || busy} onClick={pay} aria-describedby="methods">
+      <button type="button" className="btn cta block mt" disabled={!chosen || busy} onClick={pay} aria-describedby="methods waiver">
         {busy ? "A processar…" : chosen ? `Pagar ${formatEur(chosen.priceCents)}` : "Pagar"}
       </button>
     </Sheet>

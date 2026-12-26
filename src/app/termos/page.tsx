@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Termos e Condições" };
 
 export default function Terms() {
   return (
-    <LegalLayout title="Termos e Condições" updated="19 de dezembro de 2026">
+    <LegalLayout title="Termos e Condições" updated="26 de dezembro de 2026">
       <h2>1. Quem somos</h2>
       <p>
         O {site.name} é operado por {site.legalName} (NIF {site.legalNif}), com sede em {site.legalAddress}. Contacto: {site.contactEmail}.
@@ -37,7 +37,7 @@ export default function Terms() {
 
       <h2>5. Direito de livre resolução</h2>
       <p>
-        As moedas são conteúdo digital fornecido de imediato. Antes de pagar, pedimos o seu consentimento expresso para o fornecimento imediato e o reconhecimento de que, com o fornecimento iniciado, perde o direito de livre resolução de 14 dias (Decreto-Lei n.º 24/2014, artigo 17.º, alínea m). Enviamos a confirmação por email. Esta renúncia não afeta o direito à devolução das moedas de gerações falhadas nem os direitos de garantia legal.
+        As moedas são conteúdo digital fornecido de imediato. Ao carregar em «Pagar», com este aviso à vista, pede o fornecimento imediato e reconhece que, com o fornecimento iniciado, perde o direito de livre resolução de 14 dias (Decreto-Lei n.º 24/2014, artigo 17.º, alínea m). Enviamos a confirmação por email. Esta renúncia não afeta o direito à devolução das moedas de gerações falhadas nem os direitos de garantia legal.
       </p>
 
       <h2>6. Reembolsos</h2>

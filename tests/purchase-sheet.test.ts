@@ -169,3 +169,13 @@ describe("tabela de preços", () => {
     expect(packCountNote(only)).toBeNull();
   });
 });
+
+describe("renúncia aos 14 dias", () => {
+  it("é uma frase por cima do botão, sem caixa para marcar", () => {
+    const html = renderToStaticMarkup(createElement(PurchaseSheet, { options: {}, balance: 0, onClose: () => undefined }));
+    expect(html).not.toContain('type="checkbox"');
+    // O pedido ao servidor diz que o cliente aceitou: a frase tem de estar sempre à vista, antes do botão.
+    expect(html.indexOf("perde o direito de livre resolução de 14 dias")).toBeGreaterThan(0);
+    expect(html.indexOf("perde o direito de livre resolução de 14 dias")).toBeLessThan(html.lastIndexOf("Pagar</button>"));
+  });
+});

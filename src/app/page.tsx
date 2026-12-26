@@ -133,7 +133,7 @@ export default function Landing() {
         </details>
         <details>
           <summary>Posso desistir de uma compra?</summary>
-          <p>As moedas são entregues de imediato, por isso, antes de pagar, vamos pedir-lhe que aceite perder o direito de livre resolução de 14 dias. Enviamos a confirmação por email.</p>
+          <p>As moedas são entregues de imediato, por isso, ao pagar, aceita perder o direito de livre resolução de 14 dias. Enviamos a confirmação por email.</p>
         </details>
       </section>
     </div>
