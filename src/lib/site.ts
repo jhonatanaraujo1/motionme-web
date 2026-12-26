@@ -2,6 +2,13 @@
 const TBD = "[a preencher]";
 const name = process.env.NEXT_PUBLIC_BRAND_NAME?.trim() || "MotionMe";
 
+const legal = {
+  legalName: process.env.NEXT_PUBLIC_LEGAL_NAME?.trim() || TBD,
+  legalNif: process.env.NEXT_PUBLIC_LEGAL_NIF?.trim() || TBD,
+  legalAddress: process.env.NEXT_PUBLIC_LEGAL_ADDRESS?.trim() || TBD,
+  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || TBD,
+};
+
 export const site = {
   /** Nome da marca. Mudar a marca = mudar só NEXT_PUBLIC_BRAND_NAME: nenhum ecrã escreve o nome à mão (tests/brand.test.ts). */
   name,
@@ -10,9 +17,8 @@ export const site = {
   /** Versão do nome para nomes de ficheiro: minúsculas, só a-z0-9. */
   slug: name.toLowerCase().replace(/[^a-z0-9]/g, "") || "app",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  legalName: process.env.NEXT_PUBLIC_LEGAL_NAME || TBD,
-  legalNif: process.env.NEXT_PUBLIC_LEGAL_NIF || TBD,
-  legalAddress: process.env.NEXT_PUBLIC_LEGAL_ADDRESS || TBD,
-  contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || TBD,
+  ...legal,
+  /** Falso enquanto faltar um destes dados: as páginas legais avisam que estão incompletas. */
+  legalComplete: !Object.values(legal).some((v) => /a preencher/i.test(v)),
   complaintsUrl: "https://www.livroreclamacoes.pt/",
 } as const;
