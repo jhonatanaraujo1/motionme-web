@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Field } from "@/components/Fields";
+import { Alert, Field, SpamNotice } from "@/components/Fields";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { useApp } from "@/context/app";
 import { resendVerification, verifyEmail } from "@/lib/api/endpoints";
@@ -69,7 +69,10 @@ export default function VerifyEmailPage() {
           <>
             <Alert kind="err">{state.message}</Alert>
             {resent ? (
-              <Alert kind="ok">Se o endereço estiver registado, enviámos um novo link.</Alert>
+              <>
+                <Alert kind="ok">Se o endereço estiver registado, enviámos um novo link.</Alert>
+                <SpamNotice />
+              </>
             ) : (
               <>
                 <Field label="O seu email" type="email" inputMode="email" autoComplete="email" value={email} onChange={setEmail} error={resendError} />

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Alert, Field, PasswordField } from "@/components/Fields";
+import { Alert, Field, PasswordField, SpamNotice } from "@/components/Fields";
 import { Sheet } from "@/components/Sheet";
 import { resendVerification } from "@/lib/api/endpoints";
 import { ApiError, messageFor } from "@/lib/errors";
@@ -60,15 +60,18 @@ export function LoginModal({ onClose, onLogin, message }: { onClose: () => void;
         <PasswordField label="Palavra-passe" value={password} onChange={setPassword} autoComplete="current-password" />
         {error && <Alert kind="err">{error}</Alert>}
         {needsVerify && (
-          <p className="small">
-            {resent ? (
-              <span role="status">Enviámos um novo link. Veja a caixa de entrada.</span>
-            ) : (
-              <button type="button" className="link-btn" onClick={resend}>
-                Reenviar email de confirmação
-              </button>
-            )}
-          </p>
+          <>
+            <SpamNotice />
+            <p className="small">
+              {resent ? (
+                <span role="status">Enviámos um novo link.</span>
+              ) : (
+                <button type="button" className="link-btn" onClick={resend}>
+                  Reenviar email de confirmação
+                </button>
+              )}
+            </p>
+          </>
         )}
         <button type="submit" className="btn cta block mt" disabled={busy}>
           {busy ? "A entrar…" : "Entrar"}

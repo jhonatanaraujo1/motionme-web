@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ClipboardEvent, type FormEvent } from "react";
-import { Alert, Field, PasswordField } from "@/components/Fields";
+import { Alert, Field, PasswordField, SpamNotice } from "@/components/Fields";
 import { useApp } from "@/context/app";
 import { forgotPassword, resetPassword } from "@/lib/api/endpoints";
 import { fieldMessages, messageFor } from "@/lib/errors";
@@ -83,7 +83,8 @@ export default function ForgotPasswordPage() {
       )}
       {step === "code" && (
         <form className="form-card" onSubmit={reset} noValidate>
-          <Alert kind="info">Se o email tiver conta, enviámos um código de 6 dígitos. Verifique também o spam. O código expira em pouco tempo.</Alert>
+          <Alert kind="info">Se o email tiver conta, enviámos um código de 6 dígitos. O código expira em pouco tempo.</Alert>
+          <SpamNotice what="o código" />
           <label className="lbl" htmlFor="code">
             Código de 6 dígitos
           </label>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Check, Field, PasswordField } from "@/components/Fields";
+import { Alert, Check, Field, PasswordField, SpamNotice } from "@/components/Fields";
 import { useApp } from "@/context/app";
 import { trackSignup } from "@/lib/ads";
 import { register, resendVerification } from "@/lib/api/endpoints";
@@ -171,8 +171,9 @@ function CheckInbox({ email }: { email: string }) {
       <div className="form-card center">
         <h1 style={{ fontSize: 28 }}>Confirme o seu email</h1>
         <p className="muted mt">
-          Se o endereço <strong>{email}</strong> puder ser registado, enviámos-lhe um email com um link de confirmação. Verifique também o spam.
+          Se o endereço <strong>{email}</strong> puder ser registado, enviámos-lhe um email com um link de confirmação.
         </p>
+        <SpamNotice />
         <button type="button" className="btn sec mt2" onClick={resend} disabled={cooldown > 0}>
           {cooldown > 0 ? `Reenviar email (${cooldown} s)` : "Reenviar email"}
         </button>

@@ -150,6 +150,15 @@ export function Check({ checked, onChange, children, error }: { checked: boolean
   );
 }
 
+/** Os emails de um dominio novo caem muitas vezes no lixo: dize-lo em todos os ecras onde se fica a espera de um. */
+export function SpamNotice({ what = "o email" }: { what?: string }) {
+  return (
+    <Alert kind="warn">
+      <strong>Não encontra {what}?</strong> Veja na pasta <strong>Spam</strong> ou <strong>Lixo</strong>. Se lá estiver, marque como «Não é lixo» para receber os próximos.
+    </Alert>
+  );
+}
+
 export function Alert({ kind, children }: { kind: "err" | "ok" | "warn" | "info"; children: ReactNode }) {
   return (
     <div className={`alert ${kind}`} role={kind === "err" ? "alert" : "status"}>
