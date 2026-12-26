@@ -5,14 +5,21 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Check, Field, PasswordField, SpamNotice } from "@/components/Fields";
 import { useApp } from "@/context/app";
 import { trackSignup } from "@/lib/ads";
-import { register, resendVerification } from "@/lib/api/endpoints";
+import { getFeatures, register, resendVerification } from "@/lib/api/endpoints";
 import { fieldMessages, messageFor } from "@/lib/errors";
 import { signupOrigin } from "@/lib/origin";
+import { coinsLabel, formatEur } from "@/lib/format";
+import { INVITE_KEY, inviteFrom, maskInvite } from "@/lib/referral";
+import { readSession, writeSession } from "@/lib/storage";
+import { useResource } from "@/lib/use-resource";
 import { maskNif, nifError } from "@/lib/validation/nif";
 import { passwordStrength, isEmail } from "@/lib/validation/password";
 import { maskPhone, phoneError, toE164 } from "@/lib/validation/phone";
 
-type Errors = Partial<Record<"fullName" | "email" | "password" | "phone" | "nif" | "terms" | "adult", string>>;
+type Errors = Partial<Record<"fullName" | "email" | "password" | "phone" | "nif" | "invite" | "terms" | "adult", string>>;
+
+/** Convite que trouxe a pessoa: o do endereço, ou o que ficou guardado neste separador quando entrou no site. */
+const startingInvite = () => (typeof window === "undefined" ? "" : (inviteFrom(window.location.search) ?? readSession(INVITE_KEY) ?? ""));
 
 export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
@@ -20,6 +27,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [nif, setNif] = useState("");
+  const [invite, setInvite] = useState(startingInvite); // o campo só aparece depois de /features, já no browser
+  const offer = useResource((s) => getFeatures(s), []).data?.referral;
   const [terms, setTerms] = useState(false);
   const [adult, setAdult] = useState(false);
   const [marketing, setMarketing] = useState(false); // opt-in separado, DESMARCADO por defeito
@@ -63,13 +72,15 @@ export default function RegisterPage() {
         acceptTerms: true,
         adultDeclared: true,
         marketingOptIn: marketing,
+        ...(offer && invite ? { referralCode: invite } : {}),
       });
+      writeSession(INVITE_KEY, null);
       trackSignup();
       setAutoVerified(res.autoVerified === true);
       setDone(true);
     } catch (err) {
       const fm = fieldMessages(err);
-      setErrors({ fullName: fm.fullName, email: fm.email, password: fm.password, phone: fm.phone, nif: fm.nif });
+      setErrors({ fullName: fm.fullName, email: fm.email, password: fm.password, phone: fm.phone, nif: fm.nif, invite: fm.referralCode });
       setFormError(messageFor(err, "register"));
     } finally {
       setBusy(false);
@@ -100,6 +111,18 @@ export default function RegisterPage() {
           error={errors.phone}
         />
         <Field label="NIF" optional inputMode="numeric" value={nif} onChange={setNif} mask={maskNif} placeholder="123 456 789" error={errors.nif} hint="Só se quiser fatura com NIF." />
+        {offer && (
+          <Field
+            label="Código de convite"
+            optional
+            value={invite}
+            onChange={setInvite}
+            mask={maskInvite}
+            autoComplete="off"
+            error={errors.invite}
+            hint={`Quem o convidou ganha ${coinsLabel(offer.coins)} se fizer uma compra de ${formatEur(offer.minPurchaseCents)} ou mais. Não fica a saber quem é nem o que comprou.`}
+          />
+        )}
 
         <div className="mt2">
           <Check checked={terms} onChange={setTerms} error={errors.terms}>

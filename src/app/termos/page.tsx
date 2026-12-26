@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LegalLayout } from "@/components/LegalLayout";
+import { ReferralTerms } from "@/components/Referral";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Termos e Condições" };
@@ -34,6 +35,8 @@ export default function Terms() {
         <li>As moedas são pessoais, não são dinheiro, não podem ser transferidas nem trocadas por dinheiro, salvo quando a lei o impuser.</li>
         <li>Se apagar a conta, as moedas por usar perdem-se.</li>
       </ul>
+
+      <ReferralTerms />
 
       <h2>5. Direito de livre resolução</h2>
       <p>

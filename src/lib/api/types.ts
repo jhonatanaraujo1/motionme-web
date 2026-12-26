@@ -35,6 +35,24 @@ export interface PersonView {
 /** O que o ecrã precisa de saber para não prometer o que o produto não faz. `watermark`: ALL, PREVIEW ou OFF. */
 export interface FeaturesView {
   watermark: "ALL" | "PREVIEW" | "OFF";
+  /** Regras do "Indique e ganhe". Ausente ou null = programa desligado: nenhum ecrã o mostra. */
+  referral?: ReferralOffer | null;
+}
+
+export interface ReferralOffer {
+  coins: number;
+  minPurchaseCents: number;
+  maxFriends: number;
+}
+
+/** GET /referrals: o convite da própria pessoa. Só contagens, nunca quem são os amigos. */
+export interface ReferralView {
+  code: string;
+  offer: ReferralOffer;
+  friendsJoined: number;
+  friendsBought: number;
+  coinsEarned: number;
+  limitReached: boolean;
 }
 
 export interface CoinPackage {
@@ -96,7 +114,7 @@ export interface ConsentStatus {
   accepted: boolean;
 }
 
-export type LedgerKind = "PURCHASE" | "DEBIT" | "REFUND" | "ADJUSTMENT";
+export type LedgerKind = "PURCHASE" | "DEBIT" | "REFUND" | "ADJUSTMENT" | "REFERRAL";
 
 export interface LedgerEntry {
   id: string;
@@ -129,6 +147,8 @@ export interface RegisterPayload {
   acceptTerms: true;
   adultDeclared: true;
   marketingOptIn: boolean;
+  /** Código de quem convidou. Só se envia quando existe. */
+  referralCode?: string;
 }
 
 /** Ficheiros prontos a publicar (GET /generations/{id}/export). ready=false enquanto o servidor os gera. */

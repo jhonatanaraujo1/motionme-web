@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  AssetView, CoinPackage, ConsentStatus, ExportView, FeaturesView, JobType, JobView, LedgerEntry, PaymentView, PriceLine, Profile, RegisterPayload, TemplateView,
+  AssetView, CoinPackage, ConsentStatus, ExportView, FeaturesView, JobType, JobView, LedgerEntry, PaymentView, PriceLine, Profile, ReferralView, RegisterPayload, TemplateView,
 } from "./types";
 
 export const getTemplates = (signal?: AbortSignal) => api<TemplateView[]>("/templates?limit=100", { auth: false, signal });
@@ -25,6 +25,9 @@ export const getLedger = (limit = 50) => api<LedgerEntry[]>(`/wallet/ledger?limi
 export const getPayments = (limit = 50) => api<PaymentView[]>(`/payments?limit=${limit}`);
 export const checkout = (packageCode: string, withdrawalWaiver: boolean) =>
   api<{ url: string }>("/payments/checkout", { method: "POST", json: { packageCode, withdrawalWaiver } });
+
+/** "Indique e ganhe" da própria pessoa. Desligado: erro REFERRAL_NOT_AVAILABLE. */
+export const getReferral = (signal?: AbortSignal) => api<ReferralView>("/referrals", { signal });
 
 export const getProfile = () => api<Profile>("/me");
 export const updateProfile = (p: { fullName: string; phone: string | null; nif: string | null; marketingOptIn: boolean }) =>

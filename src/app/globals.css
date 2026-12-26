@@ -326,3 +326,12 @@ button.person-face:focus-visible{outline:2px solid var(--a500);outline-offset:4p
 .only-m{display:none}
 @media(max-width:720px){.only-m{display:inline}}
 .mode-price{font-weight:700;color:var(--tx)}
+
+/* Indique e ganhe */
+.invite-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.invite-code{color:var(--tx);letter-spacing:.08em}
+.invite-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 0}
+.invite-stats>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px}
+.invite-stats dt{font-size:14px;color:var(--tx2)}
+.invite-stats dd{margin:0;font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.invite-rules{margin:12px 0 0;padding-left:20px;display:grid;gap:8px;color:var(--tx2)}

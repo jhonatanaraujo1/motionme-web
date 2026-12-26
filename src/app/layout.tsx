@@ -6,6 +6,7 @@ import { CheckoutReturn } from "@/components/CheckoutReturn";
 import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { InviteCapture } from "@/components/InviteCapture";
 import { AppProvider } from "@/context/app";
 import { site } from "@/lib/site";
 import "./globals.css";
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AppProvider>
           <Header />
           <CheckoutReturn />
+          <InviteCapture />
           <main id="conteudo" tabIndex={-1}>
             {children}
           </main>

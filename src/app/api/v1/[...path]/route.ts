@@ -33,6 +33,7 @@ const RULES: Rule[] = [
   { method: "GET", pattern: /^me\/export$/ },
   { method: "GET", pattern: /^wallet$/ },
   { method: "GET", pattern: /^wallet\/ledger$/ },
+  { method: "GET", pattern: /^referrals$/ },
   { method: "GET", pattern: /^payments$/ },
   { method: "POST", pattern: /^payments\/checkout$/ },
   { method: "GET", pattern: /^generations$/ },
