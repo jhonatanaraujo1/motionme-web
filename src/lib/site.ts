@@ -1,3 +1,5 @@
+import { isValidNif } from "./validation/nif";
+
 /** Dados legais: vêm de variáveis NEXT_PUBLIC_* (preencher antes do lançamento). Nada inventado. */
 const TBD = "[a preencher]";
 const name = process.env.NEXT_PUBLIC_BRAND_NAME?.trim() || "MotionMe";
@@ -18,7 +20,7 @@ export const site = {
   slug: name.toLowerCase().replace(/[^a-z0-9]/g, "") || "app",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
   ...legal,
-  /** Falso enquanto faltar um destes dados: as páginas legais avisam que estão incompletas. */
-  legalComplete: !Object.values(legal).some((v) => /a preencher/i.test(v)),
+  /** Falso enquanto faltar um destes dados ou o NIF for de exemplo: as páginas legais avisam que estão incompletas. */
+  legalComplete: !Object.values(legal).some((v) => /a preencher/i.test(v)) && isValidNif(legal.legalNif),
   complaintsUrl: "https://www.livroreclamacoes.pt/",
 } as const;

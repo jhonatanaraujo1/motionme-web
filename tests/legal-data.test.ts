@@ -24,6 +24,13 @@ describe("aviso de páginas legais incompletas", () => {
     expect(html).not.toContain("Versão de trabalho");
   });
 
+  it("fica com um NIF de exemplo ou mal escrito", async () => {
+    for (const nif of ["300000000", "123456780", "12345678"]) {
+      expect(await legalPage({ NEXT_PUBLIC_LEGAL_NIF: nif }), nif).toContain("Versão de trabalho");
+    }
+    expect(await legalPage({ NEXT_PUBLIC_LEGAL_NIF: "123 456 789" })).not.toContain("Versão de trabalho");
+  });
+
   it.each(Object.keys(FULL))("fica enquanto faltar %s", async (key) => {
     for (const missing of ["", "  ", "[a preencher]"]) {
       expect(await legalPage({ [key]: missing })).toContain("Versão de trabalho");
