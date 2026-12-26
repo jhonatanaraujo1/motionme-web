@@ -15,7 +15,7 @@ export default function Terms() {
 
       <h2>2. O serviço</h2>
       <p>
-        O {site.name} permite escolher uma trend, enviar uma fotografia e receber um vídeo gerado por inteligência artificial em que a pessoa da fotografia reproduz o movimento da trend. Os vídeos são identificados como &quot;Gerado por IA&quot;. Ao publicá-los em redes sociais, deve cumprir as regras de cada rede sobre conteúdo gerado por IA.
+        O {site.name} permite escolher uma trend, enviar uma fotografia e receber um vídeo gerado por inteligência artificial em que a pessoa da fotografia reproduz o movimento da trend. Cada ficheiro leva uma marca técnica, invisível na imagem, que o identifica como gerado por IA; não a deve remover. Ao publicar um vídeo, cabe-lhe indicar que foi gerado por IA sempre que a lei ou a rede social o exija.
       </p>
 
       <h2>3. Conta</h2>

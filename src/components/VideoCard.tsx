@@ -45,7 +45,6 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
         ) : (
           <PreviewVideo src={template?.previewUrl ?? ""} seed={template?.slug ?? job.id} />
         )}
-        {!(job.aiLabel && isHttpsUrl(videoUrl)) && <span className="ai">Gerado por IA</span>}
         {job.status !== "SUCCEEDED" && <span className="big">{title}</span>}
       </div>
 

@@ -401,7 +401,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         <div className={`stage-col${tpl.landscapePreview ? " wide" : ""}`}>
           <div className={`stage${tpl.landscapePreview ? " wide" : ""}`}>
             <PreviewVideo src={tpl.previewUrl} seed={tpl.slug} autoPlayAlways controls label={tpl.title} />
-            <span className="ai">IA</span>
           </div>
           <div className="stage-info">
             <h1>{tpl.title}</h1>
