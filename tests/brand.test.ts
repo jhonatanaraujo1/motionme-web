@@ -31,10 +31,10 @@ describe("mudar o nome da marca é mudar só uma variável", () => {
     expect(bad).toEqual([]);
   });
 
-  it("o nome, a letra dos ícones e o nome dos ficheiros seguem a variável", async () => {
-    expect(await siteWith("  Baila Já ")).toMatchObject({ name: "Baila Já", initial: "B" });
+  it("o nome e o nome dos ficheiros seguem a variável", async () => {
+    expect(await siteWith("  Baila Já ")).toMatchObject({ name: "Baila Já" });
     expect((await siteWith("Baila")).slug).toBe("baila");
-    expect(await siteWith("")).toMatchObject({ name: "MotionMe", initial: "M", slug: "motionme" });
+    expect(await siteWith("")).toMatchObject({ name: "MotionMe", slug: "motionme" });
   });
 });
 

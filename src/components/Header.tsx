@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AccountMenu } from "@/components/AccountMenu";
+import { BrandMark } from "@/components/BrandMark";
 import { useApp } from "@/context/app";
 import { coinsLabel } from "@/lib/format";
 import { site } from "@/lib/site";
@@ -41,7 +42,7 @@ export function Header() {
       <header className="site-header">
         <div className="wrap bar">
           <Link className="logo" href="/" aria-label={`${site.name}, página inicial`}>
-            <i aria-hidden="true" />
+            <BrandMark />
             {site.name}
           </Link>
           <nav className="top" aria-label="Principal">

@@ -14,8 +14,6 @@ const legal = {
 export const site = {
   /** Nome da marca. Mudar a marca = mudar só NEXT_PUBLIC_BRAND_NAME: nenhum ecrã escreve o nome à mão (tests/brand.test.ts). */
   name,
-  /** Letra dos ícones (separador, ecrã do telemóvel e cartão de partilha). */
-  initial: (name.match(/[\p{L}\p{N}]/u)?.[0] ?? "V").toUpperCase(),
   /** Versão do nome para nomes de ficheiro: minúsculas, só a-z0-9. */
   slug: name.toLowerCase().replace(/[^a-z0-9]/g, "") || "app",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
