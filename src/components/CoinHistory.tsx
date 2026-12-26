@@ -14,6 +14,7 @@ const LEDGER_LABEL: Record<LedgerKind, string> = {
   REFUND: "Estorno",
   ADJUSTMENT: "Ajuste",
   REFERRAL: "Indique e ganhe",
+  GRANT: "Moedas oferecidas",
 };
 
 /** Texto do movimento. Um prémio negativo é o que se retira quando a compra do amigo é devolvida: tem de se perceber porquê. */

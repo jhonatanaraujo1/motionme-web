@@ -114,7 +114,7 @@ export interface ConsentStatus {
   accepted: boolean;
 }
 
-export type LedgerKind = "PURCHASE" | "DEBIT" | "REFUND" | "ADJUSTMENT" | "REFERRAL";
+export type LedgerKind = "PURCHASE" | "DEBIT" | "REFUND" | "ADJUSTMENT" | "REFERRAL" | "GRANT";
 
 export interface LedgerEntry {
   id: string;

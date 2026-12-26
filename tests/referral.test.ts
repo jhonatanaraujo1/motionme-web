@@ -59,6 +59,7 @@ describe("histórico e erros", () => {
     expect(ledgerLabel("REFERRAL", 40)).toBe("Indique e ganhe");
     expect(ledgerLabel("REFERRAL", -40)).toBe("Indique e ganhe (devolução)");
     expect(ledgerLabel("PURCHASE", 170)).toBe("Compra de moedas");
+    expect(ledgerLabel("GRANT", 520)).toBe("Moedas oferecidas");
   });
 
   it("um código errado diz o que fazer, no próprio campo", () => {
