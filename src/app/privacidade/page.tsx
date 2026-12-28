@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Política de Privacidade" };
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Política de Privacidade" updated="26 de dezembro de 2026">
+    <LegalLayout title="Política de Privacidade" updated="28 de dezembro de 2026">
       <h2>1. Responsável pelo tratamento</h2>
       <p>
         {site.legalName}, NIF {site.legalNif}, {site.legalAddress}. Contacto para questões de privacidade: {site.contactEmail}.
@@ -44,7 +44,7 @@ export default function Privacy() {
       <p>Usamos prestadores que tratam dados em nosso nome (subcontratantes), apenas para o que é necessário:</p>
       <ul>
         <li>
-          <strong>fal.ai (fornecedor de IA):</strong> recebe a sua fotografia e o vídeo de referência para gerar o vídeo. Pode tratar dados fora do Espaço Económico Europeu (por exemplo, nos Estados Unidos). Essas transferências são feitas com as garantias previstas no RGPD, como cláusulas contratuais-tipo.
+          <strong>Fornecedor de geração de vídeo por IA:</strong> recebe a sua fotografia e o vídeo de referência para gerar o vídeo. Pode tratar dados fora do Espaço Económico Europeu (por exemplo, nos Estados Unidos). Essas transferências são feitas com as garantias previstas no RGPD, como cláusulas contratuais-tipo.
         </li>
         <li>
           <strong>Stripe:</strong> processamento de pagamentos.

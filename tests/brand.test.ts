@@ -31,6 +31,11 @@ describe("mudar o nome da marca é mudar só uma variável", () => {
     expect(bad).toEqual([]);
   });
 
+  it("nenhum ecrã diz o nome do fornecedor de vídeo (regra do fundador, 28/12/2026)", () => {
+    const bad = files(SRC).filter((f) => /\bfal\b|kling|pixverse/i.test(code(readFileSync(f, "utf8"))));
+    expect(bad).toEqual([]);
+  });
+
   it("o nome e o nome dos ficheiros seguem a variável", async () => {
     expect(await siteWith("  Baila Já ")).toMatchObject({ name: "Baila Já" });
     expect((await siteWith("Baila")).slug).toBe("baila");
