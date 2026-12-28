@@ -86,6 +86,7 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
   }
   if (code === "NOT_FOUND" || status === 404) {
     if (detail.includes("template")) return "Esta trend já não está disponível.";
+    if (detail.includes("not ready")) return "Este vídeo ainda não pode ser partilhado. Tente de novo daqui a pouco.";
     if (detail.includes("asset")) return "Não encontrámos a foto enviada. Volte a escolher a foto.";
     return "Não encontrámos o que procura.";
   }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { Alert } from "@/components/Fields";
+import { ResultVideo } from "@/components/ResultVideo";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { useApp } from "@/context/app";
 import { getExport } from "@/lib/api/endpoints";
@@ -89,7 +90,7 @@ export default function PublishPage({ params }: { params: Promise<{ id: string }
                 ))}
               </div>
               <div className="pub-stage">
-                <video src={data.masterUrl ?? undefined} controls playsInline preload="metadata" aria-label="Vídeo final 1080 por 1920" />
+                <ResultVideo src={data.masterUrl ?? ""} label="Vídeo final 1080 por 1920" onRetry={reload} />
                 {guide && <div className="safe" style={safeZoneStyle()} aria-hidden="true"><span>zona segura</span></div>}
               </div>
               <label className="small muted pub-toggle">

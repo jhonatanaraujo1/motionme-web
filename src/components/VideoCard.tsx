@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { PreviewVideo } from "@/components/PreviewVideo";
+import { ResultVideo } from "@/components/ResultVideo";
 import { useApp } from "@/context/app";
 import { createShare, revokeShare } from "@/lib/api/endpoints";
 import type { JobView, TemplateView } from "@/lib/api/types";
@@ -12,12 +13,21 @@ import { coinsLabel, daysUntil, formatDate } from "@/lib/format";
 import { isHttpsUrl } from "@/lib/safe-redirect";
 import { waitingNotice } from "@/lib/waiting";
 import { REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
-import { stableVideoUrl } from "@/lib/video-url";
+import { linkExpired, stableVideoUrl } from "@/lib/video-url";
 
 const STEPS = ["Enviado", "Na fila", "A gerar", "Pronto"];
 
-export function VideoCard({ job, template, cost }: { job: JobView; template: TemplateView | undefined; cost: number | null }) {
+interface Props {
+  job: JobView;
+  template: TemplateView | undefined;
+  cost: number | null;
+  /** Volta a pedir a lista (links novos). Rejeita se não conseguir. */
+  onRefresh: () => Promise<void>;
+}
+
+export function VideoCard({ job, template, cost, onRefresh }: Props) {
   const router = useRouter();
+  const { toast } = useApp();
   // "A finalizar": pronto no fornecedor, a receber a marca. Ainda sem link, mas NAO expirado (e nao se oferece "Refazer").
   const finalizing = job.finalizing === true && job.status === "SUCCEEDED" && !job.expired;
   const expired = !finalizing && (job.expired || (job.status === "SUCCEEDED" && !job.resultUrl));
@@ -35,6 +45,16 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
     router.push(template ? `/t/${encodeURIComponent(template.slug)}` : "/");
   }
 
+  /** Página aberta há horas: em vez de abrir uma página de erro, pede o link novo. */
+  function download(e: MouseEvent) {
+    if (!linkExpired(job.resultUrl)) return;
+    e.preventDefault();
+    onRefresh().then(
+      () => toast("O link foi renovado. Toque outra vez em Descarregar."),
+      (err: unknown) => toast(messageFor(err), "bad"),
+    );
+  }
+
   const active = job.status === "PENDING" || job.status === "PROCESSING";
   const step = job.status === "PENDING" ? 1 : 2;
 
@@ -42,7 +62,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
     <article className="card" aria-label={`${title}: ${finalizing ? "a finalizar" : statusText(job, expired)}`}>
       <div className={`thumb${expired ? " expired" : ""}${template?.landscapePreview ? " contain" : ""}`}>
         {job.status === "SUCCEEDED" && !expired && isHttpsUrl(videoUrl) ? (
-          <video src={videoUrl} controls playsInline preload="metadata" aria-label={`Vídeo gerado por IA: ${title}`} />
+          <ResultVideo src={videoUrl} label={`Vídeo gerado por IA: ${title}`} onRetry={onRefresh} />
         ) : (
           <PreviewVideo src={template?.previewUrl ?? ""} seed={template?.slug ?? job.id} />
         )}
@@ -89,7 +109,7 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
             {soon && left !== null && <span className="expiry-band">Expira {left <= 0 ? "hoje" : left === 1 ? "em 1 dia" : `em ${left} dias`} · Descarregar agora</span>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {isHttpsUrl(job.resultUrl) && (
-                <a className="btn cta sm" href={job.resultUrl} download target="_blank" rel="noopener noreferrer">
+                <a className="btn cta sm" href={job.resultUrl} onClick={download} download target="_blank" rel="noopener noreferrer">
                   Descarregar
                 </a>
               )}

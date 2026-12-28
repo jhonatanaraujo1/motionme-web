@@ -49,6 +49,25 @@ export async function backendFetch(path: string, init: RequestInit = {}): Promis
   });
 }
 
+/**
+ * Para ficheiros que passam por aqui (vídeos): o prazo conta só até a resposta começar, porque a transferência pode demorar mais.
+ * Se o cliente sair, o pedido ao backend também é fechado.
+ */
+export async function backendStream(path: string, headers: Record<string, string>, client: AbortSignal): Promise<Response> {
+  const late = new AbortController();
+  const timer = setTimeout(() => late.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(`${apiBase()}/api/v1${path}`, {
+      headers: { ...headers, ...(await signedClientIp()), "Accept-Encoding": "identity" },
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.any([late.signal, client]),
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Resposta de erro uniforme (ProblemDetail-like) quando o backend está inacessível. */
 export function unavailable(): Response {
   return Response.json(

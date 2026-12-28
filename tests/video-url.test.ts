@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stableVideoUrl } from "@/lib/video-url";
+import { linkExpired, stableVideoUrl } from "@/lib/video-url";
 
 const signed = (date: string, signature: string, key = "result/u1/j1.mp4", expires = "7200") =>
   `https://bucket.storage.example/${key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Date=${date}&X-Amz-Expires=${expires}&X-Amz-Signature=${signature}`;
@@ -28,6 +28,19 @@ describe("endereço do leitor de vídeo", () => {
     expect(stableVideoUrl(null, first)).toBe(first);
     expect(stableVideoUrl(first, null)).toBeNull();
     expect(stableVideoUrl(null, null)).toBeNull();
+  });
+  it("vídeo que passa pelo nosso servidor: também não recomeça a cada atualização da lista", () => {
+    const ours = (until: string, sig: string) => `https://site.pt/api/v1/public/video/j1?until=${Date.parse(until) / 1000}&sig=${sig}`;
+    const a = ours("2026-12-28T23:00:00Z", "aaa");
+    const b = ours("2026-12-28T23:00:05Z", "bbb");
+    expect(stableVideoUrl(a, b, at("2026-12-28T21:00:05Z"))).toBe(a);
+    expect(stableVideoUrl(a, b, at("2026-12-28T22:55:00Z"))).toBe(b);
+  });
+  it("link caducado: só quando se sabe o prazo", () => {
+    expect(linkExpired(first, at("2026-12-26T15:00:00Z"))).toBe(false);
+    expect(linkExpired(first, at("2026-12-26T16:46:00Z"))).toBe(true);
+    expect(linkExpired("https://site.pt/v?until=1798492800&sig=x", 1798492801_000)).toBe(true);
+    for (const u of [null, "lixo", "https://a.example/v.mp4"]) expect(linkExpired(u)).toBe(false);
   });
   it("validade desconhecida ou endereço inválido: usa sempre o novo", () => {
     expect(stableVideoUrl("https://a.example/v.mp4?t=1", "https://a.example/v.mp4?t=2")).toBe("https://a.example/v.mp4?t=2");

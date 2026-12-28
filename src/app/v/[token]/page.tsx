@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use } from "react";
 import { Alert } from "@/components/Fields";
+import { ResultVideo } from "@/components/ResultVideo";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { getShared } from "@/lib/api/endpoints";
 import { isHttpsUrl } from "@/lib/safe-redirect";
@@ -31,7 +32,7 @@ export default function SharedVideoPage({ params }: { params: Promise<{ token: s
       {okUrl(url) && (
         <>
           <div className="pub-stage">
-            <video src={url} controls playsInline preload="metadata" aria-label="Vídeo gerado por IA" />
+            <ResultVideo src={url} label="Vídeo gerado por IA" onRetry={video.reload} />
           </div>
           <Alert kind="info">Este vídeo foi gerado por inteligência artificial.</Alert>
         </>

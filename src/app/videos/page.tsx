@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { GridSkeleton } from "@/components/Skeletons";
 import { VideoCard } from "@/components/VideoCard";
 import { useApp } from "@/context/app";
@@ -63,6 +63,9 @@ export default function VideosPage() {
     };
   }, [anyActive, set, refreshBalance]);
 
+  // Sem `reload`: esse esvazia a lista enquanto espera.
+  const refresh = useCallback(async () => set(await listGenerations(50)), [set]);
+
   const byId = useMemo(() => new Map((templates.data ?? []).map((t) => [t.id, t])), [templates.data]);
   const baseCost = pricing.data?.find((p) => p.jobType === "MOTION_TRANSFER")?.coins ?? null;
 
@@ -123,7 +126,7 @@ export default function VideosPage() {
       {shown.length > 0 && (
         <div className="grid">
           {shown.map((j) => (
-            <VideoCard key={j.id} job={j} template={j.templateId ? byId.get(j.templateId) : undefined} cost={baseCost} />
+            <VideoCard key={j.id} job={j} template={j.templateId ? byId.get(j.templateId) : undefined} cost={baseCost} onRefresh={refresh} />
           ))}
         </div>
       )}
