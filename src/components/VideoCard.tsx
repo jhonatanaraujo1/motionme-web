@@ -10,6 +10,7 @@ import type { JobView, TemplateView } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, daysUntil, formatDate } from "@/lib/format";
 import { isHttpsUrl } from "@/lib/safe-redirect";
+import { waitingNotice } from "@/lib/waiting";
 import { REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
 import { stableVideoUrl } from "@/lib/video-url";
 
@@ -51,13 +52,21 @@ export function VideoCard({ job, template, cost }: { job: JobView; template: Tem
       <div className="state">
         {active && (
           <>
-            <span className="badge gen">{job.status === "PENDING" ? "Na fila" : "A gerar"}</span>
+            <span className="badge gen">{job.delayed ? "Em espera" : job.status === "PENDING" ? "Na fila" : "A gerar"}</span>
             <div className="prog" aria-hidden="true">
               {STEPS.map((s, i) => (
                 <i key={s} className={i < step ? "on" : i === step ? "cur" : ""} />
               ))}
             </div>
-            <span className="small muted">Costuma demorar 5 a 8 minutos. Pode sair desta página: o vídeo fica em Vídeos quando estiver pronto.</span>
+            {job.delayed ? (
+              waitingNotice(job.emailWhenReady !== false).map((line) => (
+                <span key={line} className="small">
+                  {line}
+                </span>
+              ))
+            ) : (
+              <span className="small muted">Costuma demorar 5 a 8 minutos. Pode sair desta página: o vídeo fica em Vídeos quando estiver pronto.</span>
+            )}
           </>
         )}
 
@@ -191,5 +200,5 @@ function statusText(job: JobView, expired: boolean): string {
   if (job.status === "FAILED") return "falhou";
   if (expired) return "expirado";
   if (job.status === "SUCCEEDED") return "pronto";
-  return "a gerar";
+  return job.delayed ? "em espera" : "a gerar";
 }

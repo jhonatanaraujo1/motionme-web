@@ -32,12 +32,13 @@ export default function VideosPage() {
   const anyActive = !!list?.some(isActive);
   const { reload, set } = jobs;
 
-  // Polling leve: 5 s enquanto houver vídeos a gerar; pausa com o separador oculto; abranda após ~1 min.
+  // Polling leve: 5 s enquanto houver vídeos a gerar; pausa com o separador oculto; abranda após ~1 min e ainda mais em espera.
   useEffect(() => {
     if (!anyActive) return;
     let n = 0;
     let timer: ReturnType<typeof setTimeout>;
     let live = true;
+    let waitingOnly = false; // só vídeos em espera (podem ser horas): basta perguntar de minuto a minuto
     const loop = async () => {
       if (!live) return;
       if (document.visibilityState === "visible") {
@@ -45,6 +46,7 @@ export default function VideosPage() {
           const fresh = await listGenerations(50);
           if (live) {
             set(fresh);
+            waitingOnly = fresh.filter(isActive).every((j) => j.delayed === true);
             if (!fresh.some(isActive)) void refreshBalance(); // um estorno pode ter alterado o saldo
           }
         } catch {
@@ -52,7 +54,7 @@ export default function VideosPage() {
         }
       }
       n++;
-      timer = setTimeout(loop, n < 12 ? 5_000 : 15_000);
+      timer = setTimeout(loop, waitingOnly ? 60_000 : n < 12 ? 5_000 : 15_000);
     };
     timer = setTimeout(loop, 5_000);
     return () => {

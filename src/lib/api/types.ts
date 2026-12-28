@@ -85,6 +85,10 @@ export interface JobView {
   expired: boolean;
   /** true = o vídeo já saiu do fornecedor e está a receber a marca MotionMe (segundos): ainda sem link, mas não está expirado. */
   finalizing?: boolean;
+  /** true = o vídeo está à espera de vaga e segue sozinho (até 24 horas; depois as moedas voltam). */
+  delayed?: boolean;
+  /** false = a pessoa desligou o aviso "vídeo pronto": não se lhe promete um email. */
+  emailWhenReady?: boolean;
 }
 
 export interface AssetView {
