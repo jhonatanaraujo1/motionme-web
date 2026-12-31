@@ -8,7 +8,8 @@ export const getTemplates = (signal?: AbortSignal) => api<TemplateView[]>("/temp
 export const getCoinPackages = (signal?: AbortSignal) => api<CoinPackage[]>("/coin-packages", { auth: false, signal });
 export const getPricing = (signal?: AbortSignal) => api<PriceLine[]>("/pricing", { auth: false, signal });
 /** Público e sem dados do utilizador (cacheável): diz se os vídeos levam marca de água, para o texto do ecrã ser verdadeiro. */
-export const getFeatures = (signal?: AbortSignal) => api<FeaturesView>("/features", { auth: false, signal });
+/** `asMe`: com sessão, o servidor pode mostrar a esta conta um modo que ainda está em teste. */
+export const getFeatures = (signal?: AbortSignal, asMe = false) => api<FeaturesView>("/features", { auth: asMe, signal });
 
 export const register = (p: RegisterPayload) => api<{ message: string; autoVerified?: boolean }>("/auth/register", { method: "POST", json: p, auth: false });
 export const resendVerification = (email: string) => api<{ message: string }>("/auth/resend-verification", { method: "POST", json: { email }, auth: false });

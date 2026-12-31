@@ -1,15 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useApp } from "@/context/app";
 import { getFeatures } from "@/lib/api/endpoints";
 import type { CoinPackage, FaceSwapOffer } from "@/lib/api/types";
 import { priceTag } from "@/lib/pricing";
 import { useResource } from "@/lib/use-resource";
 
-/** O modo só existe quando o servidor o diz. Desligado, com erro ou antes de se saber: nada. */
-function useOffer(): FaceSwapOffer | null {
-  return useResource((s) => getFeatures(s), []).data?.faceSwap ?? null;
+/** O modo só existe quando o servidor o diz, e pode estar em teste só para algumas contas: por isso pergunta-se com a sessão. */
+export function useFaceSwapOffer() {
+  const { status } = useApp();
+  const res = useResource((s) => getFeatures(s, status === "authed"), [status], status !== "loading");
+  return { offer: res.data?.faceSwap ?? null, loading: status === "loading" || res.loading, error: res.error, reload: res.reload };
 }
+
+/** Desligado, com erro ou antes de se saber: nada. */
+const useOffer = (): FaceSwapOffer | null => useFaceSwapOffer().offer;
 
 /** Entrada na página inicial. */
 export function FaceSwapEntry({ packs }: { packs: CoinPackage[] | null }) {

@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFaceSwapOffer } from "@/components/FaceSwapEntry";
 import { Alert, Check } from "@/components/Fields";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { useApp } from "@/context/app";
-import { completeVideoUpload, createFaceCheck, createFaceSwap, getCoinPackages, getFaceCheck, getFeatures, sendVideoPart, startVideoUpload, uploadPhoto } from "@/lib/api/endpoints";
+import { completeVideoUpload, createFaceCheck, createFaceSwap, getCoinPackages, getFaceCheck, sendVideoPart, startVideoUpload, uploadPhoto } from "@/lib/api/endpoints";
 import type { FaceCheck, FaceSwapOffer } from "@/lib/api/types";
 import { ApiError, messageFor, type ErrorContext } from "@/lib/errors";
 import { durationProblem, FACE_CHECK_KEY, megabytes, refusalText, uploadInParts, videoProblem, waitForCheck } from "@/lib/face-swap";
@@ -21,10 +22,10 @@ type Step = "idle" | "video" | "photo" | "checking" | "creating";
 /** "Trocar o rosto no seu vídeo": vídeo + foto + declaração, verificação grátis, e só depois se paga. */
 export function FaceSwapScreen() {
   const { status, openLogin } = useApp();
-  const features = useResource((s) => getFeatures(s), []);
-  const offer = features.data?.faceSwap ?? null;
+  const features = useFaceSwapOffer();
+  const { offer } = features;
 
-  if (features.loading || status === "loading") {
+  if (features.loading) {
     return (
       <div className="narrow" aria-busy="true">
         <LinesSkeleton lines={6} />

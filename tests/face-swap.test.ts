@@ -8,11 +8,17 @@ import type { FaceCheck, JobView, RefusalReason } from "@/lib/api/types";
 import { ApiError, messageFor } from "@/lib/errors";
 import { durationProblem, looksLikeVideo, refusalText, uploadInParts, videoProblem, waitForCheck } from "@/lib/face-swap";
 
-const state = vi.hoisted(() => ({ status: "authed", features: null as unknown, error: null as unknown }));
+const state = vi.hoisted(() => ({ status: "authed", features: null as unknown, error: null as unknown, asked: [] as { fetch: () => unknown; deps: unknown; enabled?: boolean }[], getFeatures: vi.fn() }));
 vi.mock("@/context/app", () => ({ useApp: () => ({ status: state.status, balance: 0, toast: () => undefined, openLogin: () => undefined, openPurchase: () => undefined }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
 // O primeiro recurso de cada ecrã são as funcionalidades; os pacotes não têm `faceSwap` e o ecrã aguenta sem eles.
-vi.mock("@/lib/use-resource", () => ({ useResource: () => ({ data: state.features, error: state.error, loading: false, reload: () => undefined, set: () => undefined }) }));
+vi.mock("@/lib/use-resource", () => ({
+  useResource: (fetch: () => unknown, deps: unknown, enabled?: boolean) => {
+    state.asked.push({ fetch, deps, enabled });
+    return { data: state.features, error: state.error, loading: false, reload: () => undefined, set: () => undefined };
+  },
+}));
+vi.mock("@/lib/api/endpoints", async (real) => ({ ...(await real<object>()), getFeatures: state.getFeatures }));
 
 const offer = { coins: 130, minSeconds: 5, maxSeconds: 10, maxVideoBytes: 50 * 1024 * 1024, declaration: { version: "face-swap-v1", text: "1. O vídeo é meu.\n2. Tenho autorização." } };
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/[\s\u00a0]+/g, " ").trim();
@@ -23,6 +29,8 @@ beforeEach(() => {
   state.status = "authed";
   state.features = null;
   state.error = null;
+  state.asked = [];
+  state.getFeatures.mockClear();
 });
 
 describe("interruptor", () => {
@@ -36,6 +44,23 @@ describe("interruptor", () => {
       expect(text(page)).toContain("não está disponível neste momento");
       expect(page).not.toContain('type="file"');
     }
+  });
+
+  it("em teste só para algumas contas: pergunta com a sessão de quem entrou, e volta a perguntar quando ela muda", () => {
+    for (const [status, asMe] of [["authed", true], ["anon", false]] as const) {
+      state.status = status;
+      state.asked = [];
+      render(FaceSwapEntry, { packs: null });
+      const [asked] = state.asked;
+      expect(asked?.deps).toEqual([status]);
+      expect(asked?.enabled).toBe(true);
+      asked?.fetch();
+      expect(state.getFeatures).toHaveBeenLastCalledWith(undefined, asMe);
+    }
+    state.status = "loading";
+    state.asked = [];
+    render(FaceSwapEntry, { packs: null });
+    expect(state.asked[0]?.enabled).toBe(false);
   });
 
   it("ligado, a entrada mostra o preço do servidor", () => {
