@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FaceSwapTerms } from "@/components/FaceSwapEntry";
 import { LegalLayout } from "@/components/LegalLayout";
 import { ReferralTerms } from "@/components/Referral";
 import { site } from "@/lib/site";
@@ -65,6 +66,8 @@ export default function Terms() {
         <li>O vídeo gerado é seu para uso pessoal e para publicar nas suas redes. Não garantimos direitos sobre elementos de terceiros que a trend possa conter (por exemplo, música).</li>
         <li>Podemos recusar, remover ou comunicar às autoridades conteúdo que viole estes termos.</li>
       </ul>
+
+      <FaceSwapTerms />
 
       <h2>8. Disponibilidade dos vídeos</h2>
       <p>

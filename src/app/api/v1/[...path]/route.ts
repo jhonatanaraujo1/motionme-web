@@ -41,6 +41,10 @@ const RULES: Rule[] = [
   { method: "GET", pattern: new RegExp(`^generations/${UUID}$`) },
   { method: "GET", pattern: new RegExp(`^generations/${UUID}/export$`) },
   { method: "POST", pattern: /^assets$/ },
+  // "Trocar o rosto no seu vídeo": o vídeo vai em bocados de 4 MB, porque o alojamento do site recusa pedidos acima de 4,5 MB.
+  { method: "POST", pattern: /^face-swap\/(uploads|checks)$/ },
+  { method: "POST", pattern: new RegExp(`^face-swap/uploads/${UUID}/(parts/[0-9]{1,3}|complete)$`) },
+  { method: "GET", pattern: new RegExp(`^face-swap/checks/${UUID}$`) },
   { method: "GET", pattern: /^generations\/preview-status$/ },
   { method: "POST", pattern: /^generations\/preview$/ },
   { method: "POST", pattern: new RegExp(`^generations/${UUID}/share$`) },

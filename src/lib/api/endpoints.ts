@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  AssetView, CoinPackage, ConsentStatus, ExportView, FeaturesView, JobType, JobView, LedgerEntry, PaymentView, PriceLine, Profile, ReferralView, RegisterPayload, TemplateView,
+  AssetView, CoinPackage, ConsentStatus, ExportView, FaceCheck, FeaturesView, JobType, JobView, LedgerEntry, OwnVideo, PaymentView, PriceLine, Profile, ReferralView, RegisterPayload, TemplateView, UploadTicket,
 } from "./types";
 
 export const getTemplates = (signal?: AbortSignal) => api<TemplateView[]>("/templates?limit=100", { auth: false, signal });
@@ -56,6 +56,21 @@ export interface CreateGenerationInput {
   morePeople?: { personId: string; photoAssetId: string }[];
 }
 export const createGeneration = (input: CreateGenerationInput) => api<JobView>("/generations", { method: "POST", json: input });
+
+/** "Trocar o rosto no seu vídeo": envio do vídeo aos bocados, declaração + verificação, e só depois o pedido (que cobra). */
+export const startVideoUpload = (sizeBytes: number) => api<UploadTicket>("/face-swap/uploads", { method: "POST", json: { sizeBytes } });
+export const sendVideoPart = (id: string, n: number, bytes: Blob) =>
+  api<void>(`/face-swap/uploads/${encodeURIComponent(id)}/parts/${n}`, { method: "POST", bytes });
+export const completeVideoUpload = (id: string) => api<OwnVideo>(`/face-swap/uploads/${encodeURIComponent(id)}/complete`, { method: "POST" });
+export const createFaceCheck = (p: { photoAssetId: string; videoAssetId: string; declarationVersion: string; ownVideoAndConsent: boolean; adultsAndFairUse: boolean }) =>
+  api<FaceCheck>("/face-swap/checks", { method: "POST", json: p });
+export const getFaceCheck = (id: string) => api<FaceCheck>(`/face-swap/checks/${encodeURIComponent(id)}`);
+export const createFaceSwap = (check: FaceCheck) =>
+  api<JobView>("/generations", {
+    method: "POST",
+    json: { type: "FACE_SWAP_VIDEO" satisfies JobType, photoAssetId: check.photoAssetId, referenceVideoAssetId: check.videoAssetId, faceCheckId: check.id },
+  });
+
 export const listGenerations = (limit = 50, signal?: AbortSignal) => api<JobView[]>(`/generations?limit=${limit}`, { signal });
 export const getExport = (id: string, signal?: AbortSignal) => api<ExportView>(`/generations/${encodeURIComponent(id)}/export`, { signal });
 

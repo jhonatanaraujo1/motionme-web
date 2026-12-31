@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { FaceSwapEntry } from "@/components/FaceSwapEntry";
 import { GridSkeleton } from "@/components/Skeletons";
 import { TemplateCard } from "@/components/TemplateCard";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
@@ -50,6 +51,8 @@ export default function Landing() {
           </a>
         </p>
       </section>
+
+      <FaceSwapEntry packs={packs.data} />
 
       {templates.data && templates.data.length > 0 && (
         <div className="chips" role="group" aria-label="Categorias">

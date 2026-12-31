@@ -33,7 +33,8 @@ export function VideoCard({ job, template, cost, onRefresh }: Props) {
   const expired = !finalizing && (job.expired || (job.status === "SUCCEEDED" && !job.resultUrl));
   const left = job.expiresAt ? daysUntil(job.expiresAt) : null;
   const soon = job.status === "SUCCEEDED" && !expired && left !== null && left <= 7;
-  const title = template?.title ?? "Vídeo";
+  const faceSwap = job.type === "FACE_SWAP_VIDEO";
+  const title = template?.title ?? (faceSwap ? "O seu vídeo com outro rosto" : "Vídeo");
 
   // O leitor mantém o endereço que já tem: a lista atualiza-se a cada 5 s com assinaturas novas e o vídeo recomeçava sempre.
   const [playing, setPlaying] = useState(job.resultUrl);
@@ -41,6 +42,8 @@ export function VideoCard({ job, template, cost, onRefresh }: Props) {
   if (videoUrl !== playing) setPlaying(videoUrl);
 
   function redo() {
+    // O vídeo e a foto deste modo passam sempre por nova declaração e verificação: começa-se do princípio.
+    if (faceSwap) return router.push("/trocar-rosto");
     writeSession(REUSE_PHOTO_KEY, job.photoAssetId);
     router.push(template ? `/t/${encodeURIComponent(template.slug)}` : "/");
   }
@@ -85,7 +88,7 @@ export function VideoCard({ job, template, cost, onRefresh }: Props) {
                 </span>
               ))
             ) : (
-              <span className="small muted">Costuma demorar 5 a 8 minutos. Pode sair desta página: o vídeo fica em Vídeos quando estiver pronto.</span>
+              <span className="small muted">{faceSwap ? "Demora alguns minutos." : "Costuma demorar 5 a 8 minutos."} Pode sair desta página: o vídeo fica em Vídeos quando estiver pronto.</span>
             )}
           </>
         )}
@@ -133,7 +136,7 @@ export function VideoCard({ job, template, cost, onRefresh }: Props) {
           <>
             <span className="badge exp">Vídeo expirado</span>
             <button type="button" className="btn sec sm" onClick={redo}>
-              Refazer{cost ? ` · ${coinsLabel(cost)}` : ""}
+              Refazer{cost && !faceSwap ? ` · ${coinsLabel(cost)}` : ""}
             </button>
           </>
         )}
@@ -149,7 +152,7 @@ export function VideoCard({ job, template, cost, onRefresh }: Props) {
             </button>
           </>
         )}
-        {!template && job.status !== "SUCCEEDED" && (
+        {!template && !faceSwap && job.status !== "SUCCEEDED" && (
           <Link href="/" className="small">
             Ver trends
           </Link>

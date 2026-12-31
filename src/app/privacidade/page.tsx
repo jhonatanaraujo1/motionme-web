@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { FaceSwapPrivacy } from "@/components/FaceSwapEntry";
 import { LegalLayout } from "@/components/LegalLayout";
 import { site } from "@/lib/site";
 
@@ -70,6 +71,8 @@ export default function Privacy() {
         <li>Registos de compras e de movimentos de moedas: conservados pelo prazo fiscal e contabilístico legal, sem dados que o identifiquem depois de apagar a conta.</li>
         <li>O fornecedor de IA pode manter temporariamente os ficheiros no seu sistema, por um prazo curto, para entregar o resultado.</li>
       </ul>
+
+      <FaceSwapPrivacy />
 
       <h2>5. Os seus direitos</h2>
       <p>

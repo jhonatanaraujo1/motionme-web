@@ -37,6 +37,40 @@ export interface FeaturesView {
   watermark: "ALL" | "PREVIEW" | "OFF";
   /** Regras do "Indique e ganhe". Ausente ou null = programa desligado: nenhum ecrã o mostra. */
   referral?: ReferralOffer | null;
+  /** "Trocar o rosto no seu vídeo". Ausente ou null = desligado: nenhum ecrã o mostra. */
+  faceSwap?: FaceSwapOffer | null;
+}
+
+export interface FaceSwapOffer {
+  coins: number;
+  minSeconds: number;
+  /** Só se usam os primeiros segundos do vídeo, até aqui. */
+  maxSeconds: number;
+  maxVideoBytes: number;
+  /** Texto e versão do que a pessoa declara em cada pedido. */
+  declaration: { version: string; text: string };
+}
+
+export interface UploadTicket {
+  id: string;
+  partBytes: number;
+  parts: number;
+}
+
+export interface OwnVideo {
+  id: string;
+  durationSeconds: number;
+}
+
+export type RefusalReason = "MINOR" | "SEXUAL_CONTENT" | "PUBLIC_FIGURE" | "PHOTO_FACE_COUNT" | "VIDEO_NO_FACE" | "VIDEO_MANY_FACES";
+
+/** Verificação do vídeo e da foto, antes de cobrar. ERROR = não se conseguiu verificar (não é uma recusa). */
+export interface FaceCheck {
+  id: string;
+  status: "PENDING" | "PASSED" | "REFUSED" | "ERROR";
+  reason: RefusalReason | null;
+  photoAssetId: string;
+  videoAssetId: string;
 }
 
 export interface ReferralOffer {
@@ -69,7 +103,7 @@ export interface PriceLine {
 }
 
 export type JobStatus = "PENDING" | "PROCESSING" | "SUCCEEDED" | "FAILED";
-export type JobType = "MOTION_TRANSFER" | "MOTION_TRANSFER_SCRIPT" | "PERSON_SWAP" | "MOTION_TRANSFER_STD" | "CHARACTER_REPLACE";
+export type JobType = "MOTION_TRANSFER" | "MOTION_TRANSFER_SCRIPT" | "PERSON_SWAP" | "MOTION_TRANSFER_STD" | "CHARACTER_REPLACE" | "FACE_SWAP_VIDEO";
 
 export interface JobView {
   id: string;

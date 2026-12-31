@@ -335,3 +335,10 @@ button.person-face:focus-visible{outline:2px solid var(--a500);outline-offset:4p
 .invite-stats dt{font-size:14px;color:var(--tx2)}
 .invite-stats dd{margin:0;font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
 .invite-rules{margin:12px 0 0;padding-left:20px;display:grid;gap:8px;color:var(--tx2)}
+/* Trocar o rosto no seu vídeo */
+.fs-entry{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:24px 0}
+.fs-entry h2{font-size:20px}
+.fs-h{font-size:18px;margin-bottom:8px}
+.fs-video{display:block;width:100%;max-height:360px;border-radius:16px;background:#000;margin-bottom:8px}
+.drop.small-drop{min-height:0;padding:8px;border-width:1px}
+.fs-progress{display:block;width:100%;height:6px;margin:6px 0 10px;accent-color:var(--a500)}

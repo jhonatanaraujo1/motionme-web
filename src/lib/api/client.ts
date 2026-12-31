@@ -82,13 +82,15 @@ export interface ApiOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   json?: unknown;
   form?: FormData;
+  /** Corpo em bytes (bocados de um vídeo). */
+  bytes?: Blob;
   /** false = não envia token (catálogo público, cacheável no CDN). */
   auth?: boolean;
   signal?: AbortSignal;
 }
 
 export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
-  const { method = "GET", json, form, auth = true, signal } = opts;
+  const { method = "GET", json, form, bytes, auth = true, signal } = opts;
 
   if (auth && !accessToken && !(await refreshSession())) {
     throw new ApiError(401, "NO_SESSION", "No session");
@@ -101,6 +103,9 @@ export async function api<T>(path: string, opts: ApiOptions = {}): Promise<T> {
       body = JSON.stringify(json);
     } else if (form) {
       body = form; // o browser define o boundary
+    } else if (bytes) {
+      headers["Content-Type"] = "application/octet-stream";
+      body = bytes;
     }
     if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
     return rawFetch(`/api/v1${path}`, { method, headers, body, signal });

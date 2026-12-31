@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-export type ErrorContext = "login" | "register" | "password" | "delete" | "upload" | "generate" | "checkout" | "generic";
+export type ErrorContext = "login" | "register" | "password" | "delete" | "upload" | "video" | "generate" | "checkout" | "generic";
 
 const FIELD_MESSAGES: Record<string, string> = {
   email: "Indique um email válido.",
@@ -74,7 +74,8 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
   if (code === "PERSON_PICK_NOT_AVAILABLE") return "A escolha da pessoa não está disponível neste momento. Recarregue a página e tente de novo. Não foi cobrado nada.";
   if (code === "PERSON_DUPLICATED" || code === "TOO_MANY_PEOPLE") return "Há fotos a mais ou repetidas para este vídeo. Confira uma foto por pessoa e tente de novo. Não foi cobrado nada.";
   if (code === "PERSON_NOT_FOUND") return "Essa pessoa já não faz parte deste trend. Escolha outra. Não foi cobrado nada.";
-  if (code === "PAYLOAD_TOO_LARGE" || status === 413) return "O ficheiro é demasiado grande. Use uma foto mais leve.";
+  if (code === "PAYLOAD_TOO_LARGE" || status === 413) return ctx === "video" ? "O vídeo é demasiado grande. Corte-o e tente de novo." : "O ficheiro é demasiado grande. Use uma foto mais leve.";
+  if (code === "UNSUPPORTED_FILE_TYPE" && ctx === "video") return "Esse formato não é suportado. Use um vídeo MP4 ou MOV.";
   if (code === "IDEMPOTENCY_CONFLICT" || code === "CONFLICT") return "Esta operação já foi registada ou está em curso.";
   if (code === "FORBIDDEN_ORIGIN") return "Pedido recusado por segurança. Recarregue a página.";
 
@@ -106,6 +107,13 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
     INVALID_IMAGE: "Não conseguimos ler esta foto. Use JPEG ou PNG.",
     INVALID_REFERRAL_CODE: "O código de convite não é válido. Corrija-o ou deixe o campo vazio.",
     REFERRAL_NOT_AVAILABLE: "O programa Indique e ganhe não está disponível neste momento.",
+    FACE_SWAP_NOT_AVAILABLE: "Trocar o rosto no seu vídeo não está disponível neste momento. Não foi cobrado nada.",
+    VIDEO_TOO_SHORT: "O vídeo é curto demais. Escolha um vídeo mais comprido.",
+    VIDEO_UNREADABLE: "Não conseguimos ler este vídeo. Escolha outro, gravado com a câmara do telemóvel.",
+    UPLOAD_INCOMPLETE: "O vídeo não chegou completo. Tente enviá-lo de novo.",
+    FACE_CHECK_REQUIRED: "A verificação deste vídeo já não é válida. Envie o vídeo e a foto outra vez. Não foi cobrado nada.",
+    FACE_CHECK_USED: "Este vídeo já foi pedido. Veja o estado em Vídeos.",
+    DECLARATION_OUTDATED: "O texto da declaração mudou. Recarregue a página e leia-o de novo.",
     ACCOUNT_BLOCKED: "A sua conta está em revisão. Contacte o apoio.",
   };
   if (byCode[code]) return byCode[code];
