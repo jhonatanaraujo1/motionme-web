@@ -2,6 +2,8 @@
  * Rascunho do ecrã Gerar (foto já reduzida + opções), guardado no IndexedDB do PRÓPRIO dispositivo para sobreviver a
  * recarregamentos e à ida ao Stripe. Expira em 1 h, é apagado ao criar o vídeo e nunca sai do dispositivo.
  */
+import type { TrendChoice } from "@/lib/trend-choice";
+
 const DB = "motionme-tmp";
 const STORE = "photo";
 const KEY = "draft";
@@ -12,6 +14,8 @@ export interface Draft {
   name: string;
   slug: string;
   scenery: string;
+  /** Modo e qualidade escolhidos: confirmar o email abre outro separador, e o preço tem de continuar o mesmo. */
+  choice?: TrendChoice;
   /** Escolha de pessoa: a foto de cada pessoa do vídeo (quem não aparece fica como no original). */
   slots?: { personId: string; blob: Blob; name: string }[];
   savedAt: number;

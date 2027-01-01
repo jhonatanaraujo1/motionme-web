@@ -30,12 +30,15 @@ export function PreviewVideo({
   autoPlayAlways = false,
   controls = false,
   label,
+  poster,
 }: {
   src: string;
   seed: string;
   autoPlayAlways?: boolean;
   controls?: boolean;
   label?: string;
+  /** Imagem até o vídeo arrancar (ou se o telemóvel não o deixar arrancar sozinho). */
+  poster?: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
@@ -83,6 +86,7 @@ export function PreviewVideo({
         <video
           ref={ref}
           src={url}
+          poster={poster}
           muted
           loop
           playsInline

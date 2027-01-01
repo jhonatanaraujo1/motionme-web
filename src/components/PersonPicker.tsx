@@ -9,7 +9,7 @@ export type SlotView = { kind: "photo"; url: string } | { kind: "reuse" } | null
 /**
  * "Quem entra no vídeo?": cada pessoa do vídeo do trend aparece com a sua cara (à esquerda) e, ao lado, o SEU espaço de
  * foto (à direita). Dê uma foto a cada pessoa que quer trocar; quem ficar sem foto fica como no vídeo original.
- * Com uma só pessoa o par cara -> foto aparece já ligado.
+ * Com uma só pessoa o par cara -> foto fala por si (o texto do modo vem a seguir): o botão da foto tem de caber no primeiro ecrã do telemóvel.
  */
 export function PersonPicker({
   people,
@@ -40,15 +40,17 @@ export function PersonPicker({
   }
 
   return (
-    <section className="people" aria-labelledby="passo-pessoa">
-      <h3 id="passo-pessoa">{several ? "Uma foto para cada pessoa" : "Quem é substituído"}</h3>
-      <p className="small muted">
-        {several
-          ? max >= people.length
+    <section className={several ? "people" : "people one"} aria-labelledby="passo-pessoa">
+      <h3 id="passo-pessoa" className={several ? undefined : "sr-only"}>
+        {several ? "Uma foto para cada pessoa" : "Quem é substituído"}
+      </h3>
+      {several && (
+        <p className="small muted">
+          {max >= people.length
             ? "Escolha a foto de quem entra no lugar de cada pessoa do vídeo. Quem ficar sem foto fica como no original. Precisa de pelo menos uma."
-            : `Escolha a foto de quem entra no lugar de uma pessoa do vídeo (até ${max} de cada vez). Quem ficar sem foto fica como no original.`
-          : "A sua cara entra no lugar desta pessoa. O cenário e os movimentos ficam como no vídeo original."}
-      </p>
+            : `Escolha a foto de quem entra no lugar de uma pessoa do vídeo (até ${max} de cada vez). Quem ficar sem foto fica como no original.`}
+        </p>
+      )}
       <ul className="people-list">
         {people.map((p) => {
           const slot = slots[p.id] ?? null;

@@ -76,10 +76,15 @@ export function packsForVideo<P extends Pick<CoinPackage, "code" | "coins" | "pr
 
 /** Preço de um vídeo: euros primeiro, e só quando esse valor se pode mesmo pagar por um vídeo; senão, o pacote mais barato que chega. */
 export function priceTag(coins: number | null | undefined, packs: CoinPackage[] | null | undefined): string {
-  if (coins == null) return "";
+  return priceParts(coins, packs).join(" · ");
+}
+
+/** As duas partes do preço, para as escrever em linhas separadas: a que mais conta primeiro. */
+export function priceParts(coins: number | null | undefined, packs: CoinPackage[] | null | undefined): string[] {
+  if (coins == null) return [];
   const pack = coveringPack(packs, coins);
-  if (!pack) return coinsLabel(coins);
-  return pack.coins === coins ? `${formatEur(pack.priceCents)} · ${coinsLabel(coins)}` : `${coinsLabel(coins)} · pacote desde ${formatEur(pack.priceCents)}`;
+  if (!pack) return [coinsLabel(coins)];
+  return pack.coins === coins ? [formatEur(pack.priceCents), coinsLabel(coins)] : [coinsLabel(coins), `pacote desde ${formatEur(pack.priceCents)}`];
 }
 
 /** Moedas do modo "No vídeo do trend". Depende da trend (pessoas marcadas e duração), nunca da opção que está tocada no ecrã. */

@@ -7,21 +7,23 @@ import { Alert } from "@/components/Fields";
 import { PersonPicker, type SlotView } from "@/components/PersonPicker";
 import { PreviewVideo } from "@/components/PreviewVideo";
 import { LinesSkeleton } from "@/components/Skeletons";
+import { TrendWithExample } from "@/components/TrendWithExample";
 import { useApp } from "@/context/app";
 import { createGeneration, createPreview, type CreateGenerationInput, getCoinPackages, getFeatures, getPreviewStatus, getPricing, getTemplates, uploadPhoto } from "@/lib/api/endpoints";
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
+import { exampleFor } from "@/lib/examples";
 import { coinsLabel } from "@/lib/format";
-import { normalIsCheaper, priceTag, trendModeCost } from "@/lib/pricing";
+import { normalIsCheaper, priceParts, priceTag, trendModeCost } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { site } from "@/lib/site";
 import { readSession, REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
+import { choiceFromLink, DEFAULT_CHOICE, readChoice, type TrendChoice, writeChoice } from "@/lib/trend-choice";
 import { useResource } from "@/lib/use-resource";
 
 type Phase = "idle" | "uploading" | "creating";
-const MODE_KEY = "mm_mode_";
 /** Escolha de pessoa: o que está no espaço de foto de uma pessoa do vídeo (foto nova, ou a de um vídeo anterior). */
 type Slot = { photo: PreparedPhoto & { url: string } } | { reuse: string };
 
@@ -46,9 +48,9 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const [scenery, setScenery] = useState("");
   // "photo" = a dança entra na minha foto (cenário da foto). "video" = eu entro no vídeo do trend (cenário do vídeo).
   // Por defeito "video": é o que se vende (a minha pessoa dentro do vídeo da trend). Só tem efeito onde a trend suporta a troca (swapOn).
-  const [mode, setMode] = useState<"photo" | "video">("video");
-  // "max" = Kling Pro 1080p; "normal" = Std 720p, mais barato.
-  const [quality, setQuality] = useState<"max" | "normal">("max");
+  // "max" = Kling Pro 1080p; "normal" = Std 720p, mais barato. Quem vem de um anúncio começa no que o anúncio prometeu (choiceFromLink).
+  const [choice, setChoice] = useState<TrendChoice>(DEFAULT_CHOICE);
+  const { mode, quality } = choice;
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   // Escolha de pessoa (só quando o backend a oferece): uma foto por pessoa do vídeo, por id. Sem foto = fica como no original.
@@ -70,10 +72,10 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     [],
   );
 
-  // O modo escolhido sobrevive ao login e à ida ao Stripe: voltar com o modo trocado em silêncio mudaria preço e resultado.
-  function pickMode(m: "photo" | "video") {
-    setMode(m);
-    writeSession(MODE_KEY + slug, m);
+  function pick(change: Partial<TrendChoice>) {
+    const next = { ...choice, ...change };
+    setChoice(next);
+    writeChoice(slug, next);
   }
 
   function adopt(p: PreparedPhoto) {
@@ -85,7 +87,12 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   useEffect(() => {
     let live = true;
     (async () => {
-      if (live && readSession(MODE_KEY + slug) === "photo") setMode("photo");
+      // Primeiro o que a pessoa já escolheu neste separador; senão, o que o anúncio prometeu. O regresso do Stripe vem sem o link do anúncio, por isso guarda-se.
+      const start = readChoice(slug) ?? choiceFromLink(window.location.search);
+      if (start && live) {
+        setChoice(start);
+        writeChoice(slug, start);
+      }
       const reuse = readSession(REUSE_PHOTO_KEY);
       if (reuse) {
         writeSession(REUSE_PHOTO_KEY, null);
@@ -101,6 +108,10 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
           setPhoto({ blob: draft.blob, name: draft.name, url: URL.createObjectURL(draft.blob) });
         }
         setScenery(draft.scenery);
+        if (!start && draft.choice) {
+          setChoice(draft.choice);
+          writeChoice(slug, draft.choice);
+        }
       }
     })();
     return () => {
@@ -160,8 +171,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   function draftToSave(): Parameters<typeof saveDraft>[0] | null {
     const fromSlots = Object.entries(slots).flatMap(([personId, s]) => ("photo" in s ? [{ personId, blob: s.photo.blob, name: s.photo.name }] : []));
     const first = fromSlots[0];
-    if (pickOn && first) return { blob: first.blob, name: first.name, slug, scenery, slots: fromSlots };
-    if (photo) return { blob: photo.blob, name: photo.name, slug, scenery };
+    if (pickOn && first) return { blob: first.blob, name: first.name, slug, scenery, choice, slots: fromSlots };
+    if (photo) return { blob: photo.blob, name: photo.name, slug, scenery, choice };
     return null;
   }
 
@@ -172,7 +183,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     const id = setTimeout(() => void saveDraft(d), 400);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [photo, slots, pickOn, scenery, slug]);
+  }, [photo, slots, pickOn, scenery, slug, choice]);
 
   // Quem já tinha escolhido uma foto antes de ligar a escolha de pessoa (ou vem de "Refazer") não a perde: vai para a primeira pessoa.
   const firstPersonId = people[0]?.id ?? null;
@@ -394,10 +405,29 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     );
   }
 
+  const example = tpl.landscapePreview ? null : exampleFor(tpl.slug);
+  const photoPicked = pickOn ? filled.length > 0 : photo !== null;
+  const qualities = [
+    ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER ?? null],
+    ["normal", "Normal", "720p. Bom para experimentar uma trend.", prices.MOTION_TRANSFER_STD ?? null],
+  ] as const;
+
   return (
     <div className="wrap">
       <FlowMarker />
       <div className="gen">
+        {example ? (
+          <div className="stage-col with-example">
+            <TrendWithExample key={tpl.slug} src={tpl.previewUrl} seed={tpl.slug} title={tpl.title} example={example} />
+            <div className="stage-info">
+              <h1>{tpl.title}</h1>
+              <Link href="/" className="link-btn">
+                Trocar de trend
+              </Link>
+              <p className="small muted">O da direita foi feito na app com uma foto, no modo «{example.mode === "photo" ? "Na minha foto" : "No vídeo do trend"}». Vídeos gerados por IA.</p>
+            </div>
+          </div>
+        ) : (
         <div className={`stage-col${tpl.landscapePreview ? " wide" : ""}`}>
           <div className={`stage${tpl.landscapePreview ? " wide" : ""}`}>
             <PreviewVideo src={tpl.previewUrl} seed={tpl.slug} autoPlayAlways controls label={tpl.title} />
@@ -421,35 +451,36 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
             )}
           </div>
         </div>
+        )}
 
         <div className="steps">
           {canVideo && (
             <section aria-labelledby="passo-modo">
-              <h3 id="passo-modo">Como quer o vídeo?</h3>
-              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
-                <button type="button" role="radio" aria-checked={mode === "video"} tabIndex={mode === "video" ? 0 : -1} className={`mode-card${mode === "video" ? " on" : ""}`} onClick={() => pickMode("video")}>
-                  <strong>No vídeo do trend <span className="small tert">· Recomendado</span></strong>
-                  {people.length > 0 ? (
-                    // Com a escolha de pessoa o resultado é uma troca de personagem: nao se promete a roupa (ainda nao medida).
-                    <span className="small">
-                      {people.length > 1 ? (
-                        <>A sua cara entra <b>no vídeo original</b>: dê uma foto a cada pessoa que quer trocar. O cenário e os movimentos ficam iguais.</>
-                      ) : (
-                        <>A sua cara entra <b>no vídeo original</b>, no lugar desta pessoa. O cenário e os movimentos ficam iguais.</>
+              <h3 id="passo-modo" className="sr-only">
+                Como quer o vídeo?
+              </h3>
+              <div className="mode-grid two" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
+                {([
+                  ["video", "No vídeo do trend", "Na cena original", "", videoPrice],
+                  ["photo", "Na minha foto", "No cenário da foto", normalOn ? "Desde " : "", (normalOn ? prices.MOTION_TRANSFER_STD : prices.MOTION_TRANSFER) ?? null],
+                ] as const).map(([id, title, desc, from, coins]) => {
+                  const [main, rest] = priceParts(coins, packs.data);
+                  return (
+                    <button key={id} type="button" role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`mode-card${mode === id ? " on" : ""}`} onClick={() => pick({ mode: id })}>
+                      <strong>
+                        {title}
+                        {id === "video" && <span className="small tert hide-m"> · Recomendado</span>}
+                      </strong>
+                      <span className="small">{desc}</span>
+                      {main && (
+                        <span className="mode-price">
+                          {from}
+                          {main} {rest && <span className={`small tert${main.includes("€") ? " hide-m" : ""}`}>{rest}</span>}
+                        </span>
                       )}
-                    </span>
-                  ) : (
-                    <span className="small">A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.</span>
-                  )}
-                  <span className="small tert">Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.</span>
-                  {videoPrice != null && <span className="mode-price">{priceTag(videoPrice, packs.data)}</span>}
-                </button>
-                <button type="button" role="radio" aria-checked={mode === "photo"} tabIndex={mode === "photo" ? 0 : -1} className={`mode-card${mode === "photo" ? " on" : ""}`} onClick={() => pickMode("photo")}>
-                  <strong>Na minha foto</strong>
-                  <span className="small">A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece.</span>
-                  <span className="small tert">{normalOn ? "" : "Qualidade máxima (1080p). "}Melhor com uma foto de corpo inteiro ou meio corpo.</span>
-                  {prices.MOTION_TRANSFER != null && <span className="mode-price">{normalOn ? `Desde ${priceTag(prices.MOTION_TRANSFER_STD, packs.data)}` : priceTag(prices.MOTION_TRANSFER, packs.data)}</span>}
-                </button>
+                    </button>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -461,23 +492,6 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 Ver outras trends
               </Link>
             </div>
-          )}
-          {qualityOn && (
-            <section aria-labelledby="passo-qualidade">
-              <h3 id="passo-qualidade">Qualidade</h3>
-              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade" onKeyDown={onRadioKeys}>
-                {([
-                  ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER ?? null],
-                  ["normal", "Normal", "720p. Bom para experimentar uma trend.", prices.MOTION_TRANSFER_STD ?? null],
-                ] as const).map(([id, title, desc, coins]) => (
-                  <button key={id} type="button" role="radio" aria-checked={quality === id} tabIndex={quality === id ? 0 : -1} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => setQuality(id)}>
-                    <strong>{title}</strong>
-                    <span className="small">{desc}</span>
-                    <span className="mode-price">{priceTag(coins, packs.data)}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
           )}
           <section aria-label={pickOn ? "As suas fotos" : "A sua foto"}>
             {pickOn ? (
@@ -491,7 +505,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </div>
             ) : (
               <label
-                className={`drop${over ? " over" : ""}`}
+                className={`drop${over ? " over" : ""}${photo ? "" : " empty-top"}`}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setOver(true);
@@ -512,12 +526,13 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               </label>
             )}
             {pickOn && filled.length === 0 && <p className="note">Toque num quadrado para escolher a foto. Rosto de frente, boa luz, só uma pessoa em cada foto, sem óculos de sol nem nada a tapar a cara.</p>}
+            {canVideo && <ModeNote mode={mode} people={people.length} maxOnly={!normalOn} />}
             {photoError && (
               <p className="err" role="alert">
                 {photoError}
               </p>
             )}
-            {!(pickOn ? filled.length > 0 : photo) && (
+            {!photoPicked && (
               <details className="guide">
                 <summary>Que foto serve?</summary>
                 <ul>
@@ -530,8 +545,23 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 </ul>
               </details>
             )}
-            <p className="note">{(pickOn ? filled.length > 0 : photo) ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
+            <p className="note">{photoPicked ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
           </section>
+
+          {qualityOn && (
+            <section aria-labelledby="passo-qualidade">
+              <h3 id="passo-qualidade">Qualidade</h3>
+              <div className="mode-grid" role="radiogroup" aria-labelledby="passo-qualidade" onKeyDown={onRadioKeys}>
+                {qualities.map(([id, title, desc, coins]) => (
+                  <button key={id} type="button" role="radio" aria-checked={quality === id} tabIndex={quality === id ? 0 : -1} className={`mode-card${quality === id ? " on" : ""}`} onClick={() => pick({ quality: id })}>
+                    <strong>{title}</strong>
+                    <span className="small">{desc}</span>
+                    <span className="mode-price">{priceTag(coins, packs.data)}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {!swapOn && (<section className="box" aria-labelledby="passo-opcoes">
             <h3 id="passo-opcoes">
@@ -575,6 +605,36 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         </div>
       )}
     </div>
+  );
+}
+
+/** O que sai de cada modo, dito por inteiro antes de pagar. */
+function ModeNote({ mode, people, maxOnly }: { mode: "photo" | "video"; people: number; maxOnly: boolean }) {
+  if (mode === "photo") {
+    return (
+      <p className="note">
+        A dança passa para si, <b>no cenário da sua foto</b>. O vídeo do trend não aparece. {maxOnly ? "Qualidade máxima (1080p). " : ""}Melhor com uma foto de corpo inteiro ou meio corpo.
+      </p>
+    );
+  }
+  return (
+    <p className="note">
+      {people > 1 ? (
+        <>
+          A sua cara entra <b>no vídeo original</b>: dê uma foto a cada pessoa que quer trocar. O cenário e os movimentos ficam iguais.
+        </>
+      ) : people === 1 ? (
+        // Com a escolha de pessoa o resultado é uma troca de personagem: nao se promete a roupa (ainda nao medida).
+        <>
+          A sua cara entra <b>no vídeo original</b>, no lugar desta pessoa. O cenário e os movimentos ficam iguais.
+        </>
+      ) : (
+        <>
+          A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.
+        </>
+      )}{" "}
+      Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.
+    </p>
   );
 }
 
