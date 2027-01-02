@@ -32,6 +32,17 @@ function Icon({ d }: { d: keyof typeof icons }) {
   );
 }
 
+/** Num telemóvel não cabe tudo: fica o número ao lado da moeda. A leitura em voz alta diz sempre «moedas» (aria-label). */
+function Coins({ label }: { label: string }) {
+  const cut = label.lastIndexOf(" ");
+  return (
+    <span>
+      {label.slice(0, cut)}
+      <span className="pill-word">{label.slice(cut)}</span>
+    </span>
+  );
+}
+
 export function Header() {
   const { status, balance, pendingPayment, openPurchase, openLogin } = useApp();
   const path = usePathname();
@@ -66,7 +77,7 @@ export function Header() {
           <>
             <button type="button" className={`pill${pendingPayment ? " pending" : ""}`} onClick={() => openPurchase()} aria-label={`Saldo: ${balance === null ? "a carregar" : coinsLabel(balance)}. Comprar moedas`}>
               <span className="dot" aria-hidden="true" />
-              {balance === null ? "…" : coinsLabel(balance)}
+              {balance === null ? "…" : <Coins label={coinsLabel(balance)} />}
               {pendingPayment && (
                 <>
                   <span className="small tert hide-m">a aguardar pagamento</span>

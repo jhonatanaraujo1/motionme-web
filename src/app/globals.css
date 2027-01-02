@@ -457,3 +457,8 @@ footer button.linklike{padding:0}
   .row-head{margin-top:24px}
 }
 .foot-cols button{text-align:left}
+/* topo com sessão iniciada, no telemóvel: nunca mais largo do que o ecrã */
+@media(max-width:480px){.pill-word{display:none}.pill{padding:0 14px}.bar:has(.pill.pending) .logo{font-size:0;gap:0}}
+@media(max-width:400px){.site-header .logo{font-size:17px;gap:6px}}
+@media(max-width:345px){.bar:has(.pill) .logo{font-size:0;gap:0}}
+@media(min-width:721px) and (max-width:1000px){.pill-word,.bar .pill .hide-m,nav.top a[href="/conta"]{display:none}.bar .pill .only-m{display:inline}}
