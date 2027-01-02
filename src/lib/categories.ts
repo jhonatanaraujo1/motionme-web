@@ -1,6 +1,6 @@
 const LABELS: Record<string, string> = {
   danca: "Dança",
-  trend: "Trends",
+  trend: "Do momento",
   cinema: "Cinema",
   cenas: "Cenas",
   portugal: "Portugal",

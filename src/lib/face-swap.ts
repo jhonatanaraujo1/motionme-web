@@ -8,6 +8,8 @@ import { ApiError } from "@/lib/errors";
 
 /** Chave (sessionStorage) com o id da verificação, para continuar depois de ir ao Stripe. Não é um dado pessoal. */
 export const FACE_CHECK_KEY = "mm_face_check";
+/** Chave (sessionStorage) com a trend onde se abriu "Usar um vídeo meu": a página reabre nesse passo ao voltar do Stripe. */
+export const OWN_VIDEO_KEY = "mm_own_video";
 
 /** iPhone grava MOV (marca "qt  "), Android MP4. O tipo que o browser declara falha muitas vezes: decide o conteúdo. */
 export function looksLikeVideo(head: Uint8Array): boolean {

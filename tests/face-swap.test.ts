@@ -1,8 +1,8 @@
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FaceSwapCard, FaceSwapEntry, FaceSwapPrivacy, FaceSwapPrivacyText, FaceSwapTerms, FaceSwapTermsText } from "@/components/FaceSwapEntry";
-import { FaceSwapScreen } from "@/components/FaceSwapScreen";
+import { FaceSwapEntry, FaceSwapPrivacy, FaceSwapPrivacyText, FaceSwapTerms, FaceSwapTermsText } from "@/components/FaceSwapEntry";
+import { FaceSwapFlow, FaceSwapScreen } from "@/components/FaceSwapScreen";
 import { VideoCard } from "@/components/VideoCard";
 import type { FaceCheck, JobView, RefusalReason } from "@/lib/api/types";
 import { ApiError, messageFor } from "@/lib/errors";
@@ -37,7 +37,7 @@ describe("interruptor", () => {
   it("desligado (ou antes de se saber) não aparece em lado nenhum", () => {
     for (const features of [null, { watermark: "PREVIEW" }, { watermark: "PREVIEW", faceSwap: null }]) {
       state.features = features;
-      expect(render(FaceSwapEntry, { packs: null })).toBe("");
+      expect(render(FaceSwapEntry)).toBe("");
       expect(render(FaceSwapTerms)).toBe("");
       expect(render(FaceSwapPrivacy)).toBe("");
       const page = render(FaceSwapScreen);
@@ -50,7 +50,7 @@ describe("interruptor", () => {
     for (const [status, asMe] of [["authed", true], ["anon", false]] as const) {
       state.status = status;
       state.asked = [];
-      render(FaceSwapEntry, { packs: null });
+      render(FaceSwapEntry);
       const [asked] = state.asked;
       expect(asked?.deps).toEqual([status]);
       expect(asked?.enabled).toBe(true);
@@ -59,15 +59,13 @@ describe("interruptor", () => {
     }
     state.status = "loading";
     state.asked = [];
-    render(FaceSwapEntry, { packs: null });
+    render(FaceSwapEntry);
     expect(state.asked[0]?.enabled).toBe(false);
   });
 
-  it("ligado, a entrada mostra o preço do servidor", () => {
+  it("ligado, a página inicial tem o atalho", () => {
     on();
-    const t = text(render(FaceSwapCard, { offer, packs: [{ code: "X", name: "x", coins: 130, priceCents: 599, currency: "eur" }] }));
-    expect(t).toContain("5,99 € · 130 moedas");
-    expect(render(FaceSwapEntry, { packs: null })).toContain("/trocar-rosto");
+    expect(render(FaceSwapEntry)).toContain("/trocar-rosto");
   });
 });
 
@@ -79,15 +77,21 @@ describe("ecrã", () => {
     for (const s of ["130 moedas", "5 segundos ou mais, até 50 MB", "só os primeiros 10 segundos", "A verificação é grátis", "O rosto e o cabelo", "2. Tenho autorização."]) expect(t).toContain(s);
     expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).not.toContain("checked=");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Verificar o vídeo e a foto/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Continuar · 130 moedas/);
   });
 
-  it("sem sessão pede para entrar antes de escolher ficheiros", () => {
+  it("sem sessão já se escolhem o vídeo e a foto: só se entra ao continuar", () => {
     on();
     state.status = "anon";
     const html = render(FaceSwapScreen);
-    expect(html).toContain("Entrar ou criar conta");
-    expect(html).not.toContain('type="file"');
+    expect(html.match(/type="file"/g)).toHaveLength(2);
+    expect(html).not.toContain("Entrar ou criar conta");
+  });
+
+  it("dentro da página de uma trend é o mesmo passo, com as mesmas declarações", () => {
+    const html = render(FaceSwapFlow, { offer, slug: "detido-com-estilo" });
+    expect(html.match(/type="checkbox"/g)).toHaveLength(2);
+    for (const s of ["O seu vídeo fica igual", "2. Tenho autorização.", "só paga depois"]) expect(text(html)).toContain(s);
   });
 
   it("Termos e Privacidade dizem o que o modo faz", () => {

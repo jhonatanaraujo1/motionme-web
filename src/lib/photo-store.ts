@@ -21,6 +21,15 @@ export interface Draft {
   savedAt: number;
 }
 
+/** O vídeo do próprio cliente e a foto que entra nele. `slug` = a trend onde estava, ou "" na página própria. */
+export interface OwnDraft {
+  slug: string;
+  video: File | null;
+  photo: { blob: Blob; name: string } | null;
+  savedAt: number;
+}
+const OWN = "own";
+
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB, 1);
@@ -69,6 +78,34 @@ export async function loadDraft(slug: string): Promise<Draft | null> {
 export async function clearDraft(): Promise<void> {
   try {
     await tx("readwrite", (s) => s.delete(KEY));
+  } catch {
+    // ignorar
+  }
+}
+
+/** O vídeo escolhido sobrevive a criar conta, a recarregar e à ida ao Stripe, como a foto: no próprio dispositivo e por 1 h. */
+export async function saveOwnDraft(d: Omit<OwnDraft, "savedAt">): Promise<void> {
+  try {
+    await tx("readwrite", (s) => s.put({ ...d, savedAt: Date.now() } satisfies OwnDraft, OWN));
+  } catch {
+    // sem IndexedDB/quota: volta a escolher o vídeo
+  }
+}
+
+export async function loadOwnDraft(slug: string): Promise<OwnDraft | null> {
+  try {
+    const d = (await tx("readonly", (s) => s.get(OWN))) as OwnDraft | undefined;
+    if (isDraftFresh(d, slug)) return d ?? null;
+    if (d && !isDraftFresh(d, d.slug)) await clearOwnDraft();
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearOwnDraft(): Promise<void> {
+  try {
+    await tx("readwrite", (s) => s.delete(OWN));
   } catch {
     // ignorar
   }

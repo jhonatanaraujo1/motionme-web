@@ -10,9 +10,10 @@ import { useApp } from "@/context/app";
 import { completeVideoUpload, createFaceCheck, createFaceSwap, getCoinPackages, getFaceCheck, sendVideoPart, startVideoUpload, uploadPhoto } from "@/lib/api/endpoints";
 import type { FaceCheck, FaceSwapOffer } from "@/lib/api/types";
 import { ApiError, messageFor, type ErrorContext } from "@/lib/errors";
-import { durationProblem, FACE_CHECK_KEY, megabytes, refusalText, uploadInParts, videoProblem, waitForCheck } from "@/lib/face-swap";
+import { durationProblem, FACE_CHECK_KEY, megabytes, OWN_VIDEO_KEY, refusalText, uploadInParts, videoProblem, waitForCheck } from "@/lib/face-swap";
 import { coinsLabel } from "@/lib/format";
 import { MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
+import { clearOwnDraft, loadOwnDraft, saveOwnDraft } from "@/lib/photo-store";
 import { priceTag } from "@/lib/pricing";
 import { readSession, writeSession } from "@/lib/storage";
 import { useResource } from "@/lib/use-resource";
@@ -21,18 +22,17 @@ type Step = "idle" | "video" | "photo" | "checking" | "creating";
 
 /** "Trocar o rosto no seu vídeo": vídeo + foto + declaração, verificação grátis, e só depois se paga. */
 export function FaceSwapScreen() {
-  const { status, openLogin } = useApp();
   const features = useFaceSwapOffer();
   const { offer } = features;
 
-  if (features.loading) {
+  if (features.loading && !offer) {
     return (
       <div className="narrow" aria-busy="true">
         <LinesSkeleton lines={6} />
       </div>
     );
   }
-  if (features.error != null || !offer) {
+  if (!offer) {
     return (
       <div className="narrow">
         <div className="empty">
@@ -56,21 +56,27 @@ export function FaceSwapScreen() {
       <i className="flow-screen" hidden />
       <h1>Trocar o rosto no seu vídeo</h1>
       <p className="muted mt">Envie um vídeo seu e uma foto. O cenário, o corpo, a roupa, os movimentos e o som ficam os do seu vídeo. O rosto e o cabelo passam a ser os da foto.</p>
-      {status === "anon" ? (
-        <div className="empty">
-          <p className="muted small">Entre primeiro, para não perder o vídeo que escolher.</p>
-          <button type="button" className="btn cta" onClick={openLogin}>
-            Entrar ou criar conta
-          </button>
-        </div>
-      ) : (
-        <FaceSwapFlow offer={offer} />
-      )}
+      <FaceSwapFlow offer={offer} />
     </div>
   );
 }
 
-function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
+/**
+ * Os passos do vídeo próprio, na página própria ou dentro da página de uma trend (`slug`). Escolhe-se primeiro e só se entra na
+ * conta ao continuar: por isso o que foi escolhido fica guardado no dispositivo.
+ */
+export function FaceSwapFlow({
+  offer,
+  slug = "",
+  startPhoto,
+  onPhotoChange,
+}: {
+  offer: FaceSwapOffer;
+  slug?: string;
+  /** A foto que a pessoa já tinha escolhido na trend. */
+  startPhoto?: PreparedPhoto | null;
+  onPhotoChange?: (p: PreparedPhoto) => void;
+}) {
   const app = useApp();
   const router = useRouter();
   const packs = useResource(() => getCoinPackages(), []);
@@ -90,6 +96,28 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
   const sentPhoto = useRef<{ blob: Blob; id: string } | null>(null);
   const running = useRef(false);
   const alive = useRef(true);
+  const firstPhoto = useRef(startPhoto ?? null);
+  /** Só depois de ler o que estava guardado é que se volta a guardar. */
+  const restored = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    void loadOwnDraft(slug).then((d) => {
+      if (!live) return;
+      restored.current = true;
+      const file = d?.video;
+      if (file) setVideo((cur) => cur ?? { file, url: URL.createObjectURL(file) });
+      const p = d?.photo ?? firstPhoto.current;
+      if (p) setPhoto((cur) => cur ?? { ...p, url: URL.createObjectURL(p.blob) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [slug]);
+  useEffect(() => {
+    if (!restored.current || (!video && !photo)) return;
+    void saveOwnDraft({ slug, video: video?.file ?? null, photo: photo && { blob: photo.blob, name: photo.name } });
+  }, [slug, video, photo]);
 
   useEffect(() => {
     alive.current = true;
@@ -113,6 +141,7 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
     if (change !== "photo") sentVideo.current = null;
     if (change !== "video") sentPhoto.current = null;
     if (change === "both") {
+      void clearOwnDraft();
       setVideo(null);
       setPhoto(null);
       setOwn(false);
@@ -166,6 +195,7 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
     try {
       const p = await preparePhoto(file);
       setPhoto({ ...p, url: URL.createObjectURL(p.blob) });
+      onPhotoChange?.(p);
     } catch (e) {
       setPhotoError(e instanceof PhotoError ? e.message : "Não conseguimos ler esta foto. Use JPEG ou PNG.");
     }
@@ -185,7 +215,7 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
       if (e instanceof ApiError && e.code === "NOT_FOUND") {
         sentVideo.current = null;
         sentPhoto.current = null;
-        return setError("Os ficheiros enviados já não estão disponíveis. Carregue outra vez em Verificar.");
+        return setError("Os ficheiros enviados já não estão disponíveis. Carregue outra vez em Continuar.");
       }
       setError(e instanceof ApiError && e.status === 429 ? "Fez muitos pedidos seguidos. Aguarde um pouco; se continuar a aparecer, tente amanhã." : messageFor(e, ctx()));
     } finally {
@@ -197,7 +227,7 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
     if (!video || !photo || !own || !adults) return;
     let ctx: ErrorContext = "video";
     void run(() => ctx, async () => {
-      if (!(await app.requireAuth()) || !(await app.ensureConsent())) return;
+      if (!(await app.requireAuth("Entre ou crie conta para continuar. O vídeo e a foto ficam guardados neste aparelho.")) || !(await app.ensureConsent())) return;
       if (sentVideo.current?.file !== video.file) {
         setStep("video");
         setProgress(0);
@@ -240,6 +270,8 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
         return buy(await app.refreshBalance());
       }
       writeSession(FACE_CHECK_KEY, null);
+      writeSession(OWN_VIDEO_KEY, null);
+      void clearOwnDraft();
       void app.refreshBalance();
       app.toast("Vídeo na fila. Veja o estado em Os meus vídeos.");
       router.push("/videos");
@@ -275,67 +307,66 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
   const missing = videoError ? "Escolha outro vídeo." : !video ? "Falta escolher o vídeo." : !photo ? "Falta escolher a foto." : !own || !adults ? "Falta marcar as duas declarações." : null;
 
   return (
-    <div className="steps mt2">
-      <p className="small">
-        <strong>{priceTag(offer.coins, packs.data)}</strong> por vídeo. A verificação é grátis: só paga depois de o vídeo e a foto serem aprovados.
-      </p>
-
-      <section aria-labelledby="fs-video">
-        <h2 id="fs-video" className="fs-h">1. O seu vídeo</h2>
-        {video && (
-          <video
-            className="fs-video"
-            src={video.url}
-            controls
-            muted
-            playsInline
-            preload="metadata"
-            aria-label="Pré-visualização do vídeo escolhido"
-            onLoadedMetadata={(e) => onDuration(e.currentTarget.duration)}
-          />
-        )}
-        <label className={`drop${video ? " small-drop" : ""}`}>
-          <input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" disabled={busy} onChange={(e) => void onVideo(e.target.files?.[0])} aria-label={video ? "Trocar de vídeo" : "Escolher vídeo"} />
-          <span className="drop-empty">
-            <span className={video ? "btn sec sm" : "btn cta"}>{video ? "Trocar de vídeo" : "Escolher vídeo"}</span>
-            {!video && <span className="muted small">Uma só pessoa, com o rosto à vista e boa luz.</span>}
+    <div className={slug ? "steps" : "steps mt2"}>
+      <section aria-label="O vídeo e a foto">
+        <div className={`person own${video && photo ? " on" : ""}`}>
+          <div className="person-slot">
+            <label className="drop slot">
+              <input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" disabled={busy} onChange={(e) => void onVideo(e.target.files?.[0])} aria-label={video ? "Trocar de vídeo" : "Escolher vídeo"} />
+              {video ? (
+                // #t: no iPhone, sem isto, o quadro do vídeo fica vazio até tocar
+                <video src={`${video.url}#t=0.1`} muted playsInline preload="metadata" aria-label="Pré-visualização do vídeo escolhido" onLoadedMetadata={(e) => onDuration(e.currentTarget.duration)} />
+              ) : (
+                <span className="drop-empty">
+                  <span className="btn cta">+ Vídeo</span>
+                </span>
+              )}
+            </label>
+            <span className="small">{video ? "Toque para trocar" : "O seu vídeo"}</span>
+          </div>
+          <span className="person-arrow" aria-hidden="true">
+            →
           </span>
-        </label>
-        {videoError && (
+          <div className="person-slot">
+            <label className="drop slot">
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" disabled={busy} onChange={(e) => void onPhoto(e.target.files?.[0])} aria-label={photo ? "Trocar de foto" : "Escolher foto"} />
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo.url} alt="Pré-visualização da foto escolhida" />
+              ) : (
+                <span className="drop-empty">
+                  <span className="btn cta">+ Foto</span>
+                </span>
+              )}
+            </label>
+            <span className="small">{photo ? "Toque para trocar" : "O rosto que entra"}</span>
+          </div>
+        </div>
+        {(videoError || photoError) && (
           <p className="err" role="alert">
-            {videoError}
+            {[videoError, photoError].filter(Boolean).join(" ")}
           </p>
         )}
-        <p className="note">
-          MP4 ou MOV, com {offer.minSeconds} segundos ou mais, até {megabytes(offer.maxVideoBytes)} MB.{" "}
-          {seconds !== null && seconds > offer.maxSeconds + 0.5 ? <strong>O seu vídeo tem {Math.round(seconds)} segundos: usamos só os primeiros {offer.maxSeconds}.</strong> : <>Usamos só os primeiros {offer.maxSeconds} segundos.</>}
-        </p>
-      </section>
-
-      <section aria-labelledby="fs-foto">
-        <h2 id="fs-foto" className="fs-h">2. A foto com o rosto</h2>
-        <label className="drop">
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" disabled={busy} onChange={(e) => void onPhoto(e.target.files?.[0])} aria-label={photo ? "Trocar de foto" : "Escolher foto"} />
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo.url} alt="Pré-visualização da foto escolhida" />
-          ) : (
-            <span className="drop-empty">
-              <span className="btn cta">Escolher foto</span>
-              <span className="muted small">Uma só pessoa, rosto de frente, sem óculos de sol.</span>
-            </span>
-          )}
-        </label>
-        {photoError && (
-          <p className="err" role="alert">
-            {photoError}
+        {slug && <p className="note">O seu vídeo fica igual. O rosto e o cabelo passam a ser os da foto.</p>}
+        {seconds !== null && seconds > offer.maxSeconds + 0.5 && (
+          <p className="note">
+            <strong>O seu vídeo tem {Math.round(seconds)} segundos: usamos só os primeiros {offer.maxSeconds}.</strong>
           </p>
         )}
-        <p className="note">{photo ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {megabytes(MAX_PHOTO_BYTES)} MB.</p>
+        <details className="guide">
+          <summary>Que vídeo e que foto servem?</summary>
+          <ul>
+            <li>
+              <b>Vídeo:</b> uma só pessoa, com o rosto à vista e boa luz. MP4 ou MOV, com {offer.minSeconds} segundos ou mais, até {megabytes(offer.maxVideoBytes)} MB. Usamos só os primeiros {offer.maxSeconds} segundos.
+            </li>
+            <li>
+              <b>Foto:</b> uma só pessoa, rosto de frente, sem óculos de sol. JPEG ou PNG, até {megabytes(MAX_PHOTO_BYTES)} MB.
+            </li>
+          </ul>
+        </details>
       </section>
 
-      <section aria-labelledby="fs-declara">
-        <h2 id="fs-declara" className="fs-h">3. A sua declaração</h2>
+      <section aria-label="A sua declaração">
         <Check checked={own} onChange={(v) => !busy && setOwn(v)}>
           O vídeo é meu, com o som, e tenho autorização de quem aparece no vídeo e na foto.
         </Check>
@@ -351,7 +382,7 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
           </div>
         </details>
         <p className="note">
-          Ao verificar, aceita a declaração completa. Ver a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e os <a href="/termos" target="_blank" rel="noopener">Termos</a>.
+          Ao continuar, aceita a declaração completa. Ver a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e os <a href="/termos" target="_blank" rel="noopener">Termos</a>.
         </p>
       </section>
 
@@ -370,9 +401,9 @@ function FaceSwapFlow({ offer }: { offer: FaceSwapOffer }) {
           </div>
         )}
         <button type="button" className="btn cta block" disabled={!ready || busy} onClick={verify}>
-          {busy ? "Aguarde…" : "Verificar o vídeo e a foto"}
+          {busy ? "Aguarde…" : `Continuar · ${priceTag(offer.coins, packs.data)}`}
         </button>
-        <p className="trust">{!busy && missing ? missing : "O vídeo e a foto são privados."}</p>
+        <p className="trust">{!busy && missing ? `${missing} ` : ""}A verificação é grátis: só paga depois.</p>
       </div>
     </div>
   );

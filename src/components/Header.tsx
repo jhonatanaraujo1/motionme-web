@@ -50,7 +50,10 @@ export function Header() {
               Trends
             </Link>
             <Link href="/videos" aria-current={curVal("/videos")}>
-              Vídeos
+              Os meus vídeos
+            </Link>
+            <Link href="/precos" aria-current={curVal("/precos")}>
+              Preços
             </Link>
             {status === "authed" && (
               <Link href="/conta" aria-current={curVal("/conta")}>
@@ -74,9 +77,14 @@ export function Header() {
             <AccountMenu />
           </>
           ) : status === "anon" ? (
-            <button type="button" className="btn sec sm" onClick={openLogin}>
-              Entrar
-            </button>
+            <>
+              <button type="button" className="btn ghost-tx sm hide-m" onClick={openLogin}>
+                Entrar
+              </button>
+              <Link className="btn cta sm" href="/registar">
+                Criar conta
+              </Link>
+            </>
           ) : null}
         </div>
       </header>

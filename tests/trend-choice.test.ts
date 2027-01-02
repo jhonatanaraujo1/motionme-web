@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exampleFor } from "@/lib/examples";
+import { exampleFor, proofs } from "@/lib/examples";
 import { priceParts, priceTag } from "@/lib/pricing";
 import { choiceFromLink, readChoice, writeChoice } from "@/lib/trend-choice";
 
@@ -46,11 +46,23 @@ describe("a escolha aguenta a ida ao pagamento", () => {
 
 describe("exemplos ao lado da trend", () => {
   it("os ficheiros existem; trends sem exemplo não inventam nenhum", () => {
-    for (const slug of ["cantor-e-o-rato", "pontape-de-bicicleta"]) {
-      const e = exampleFor(slug)!;
+    for (const [slug, mode] of [["cantor-e-o-rato", "photo"], ["pontape-de-bicicleta", "video"], ["detido-com-estilo", "video"]] as const) {
+      const e = exampleFor(slug, mode)!;
       for (const f of [e.video, e.poster, e.trendPoster]) expect(existsSync(path.join(process.cwd(), "public", f))).toBe(true);
     }
-    expect(exampleFor("onda-de-ombros")).toBeNull();
+    expect(exampleFor("onda-de-ombros", "video")).toBeNull();
+  });
+  it("nunca mostra um exemplo feito no outro modo: era vender um vídeo diferente", () => {
+    expect(exampleFor("cantor-e-o-rato", "video")).toBeNull();
+    expect(exampleFor("detido-com-estilo", "photo")).toBeNull();
+  });
+  it("na página inicial cada exemplo tem a sua foto e abre a trend no modo em que foi feito", () => {
+    expect(proofs()).toHaveLength(3);
+    for (const p of proofs()) {
+      for (const f of [p.video, p.poster, ...(p.photo ? [p.photo] : [])]) expect(existsSync(path.join(process.cwd(), "public", f))).toBe(true);
+      const choice = choiceFromLink(p.href.slice(p.href.indexOf("?")))!;
+      expect(exampleFor(p.slug, choice.mode)).not.toBeNull();
+    }
   });
 });
 

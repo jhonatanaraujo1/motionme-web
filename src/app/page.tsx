@@ -1,16 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { FaceSwapEntry } from "@/components/FaceSwapEntry";
+import { ProofTiles } from "@/components/ProofTiles";
 import { GridSkeleton } from "@/components/Skeletons";
 import { TemplateCard } from "@/components/TemplateCard";
 import { getCoinPackages, getPricing } from "@/lib/api/endpoints";
 import { PackGrid } from "@/components/PackGrid";
-import { splitPacks } from "@/lib/pricing";
+import { PAY_ONCE_NOTE, splitPacks } from "@/lib/pricing";
 import { categoryLabel } from "@/lib/categories";
 import { formatEur } from "@/lib/format";
 import { messageFor } from "@/lib/errors";
 import { getTemplates } from "@/lib/api/endpoints";
+import { site } from "@/lib/site";
 import { useResource } from "@/lib/use-resource";
 
 export default function Landing() {
@@ -19,7 +22,7 @@ export default function Landing() {
   const pricing = useResource(() => getPricing(), []);
   // Só se promete um "desde" que se possa mesmo pagar por um vídeo.
   const cheapest = splitPacks(packs.data ?? [], pricing.data).singles[0];
-  const proofs = [cheapest ? `Vídeos desde ${formatEur(cheapest.priceCents)}` : null, "Paga com MB WAY", "Se falhar, não paga"].filter((x): x is string => x !== null);
+  const from = cheapest ? `Desde ${formatEur(cheapest.priceCents)}. ` : "";
   const hasTemplates = (templates.data?.length ?? 0) > 0;
   const [cat, setCat] = useState("todas");
 
@@ -28,41 +31,62 @@ export default function Landing() {
     return ["todas", ...Array.from(set)];
   }, [templates.data]);
   const visible = (templates.data ?? []).filter((t) => cat === "todas" || t.category === cat);
+  // A etiqueta só diz alguma coisa se distinguir: quando todas são "novas", não se mostra.
+  const badges = new Set((templates.data ?? []).map((t) => t.badge ?? ""));
+  const showBadge = badges.size > 1;
   // Os vídeos horizontais têm cartão deitado (16:9) e ficam juntos, lado a lado, numa grelha própria.
   const tall = visible.filter((t) => !t.landscapePreview);
   const wide = visible.filter((t) => t.landscapePreview);
 
   return (
-    <div className="wrap">
+    <div className="wrap home">
       <section className="hero">
-        <h1 className="display">
-          Envie uma foto.{" "}
-          <br className="br-m" />
-          <em>Já está a dançar.</em>
-        </h1>
-        <ul className="proofs" aria-label="Vantagens">
-          {proofs.map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-        <p className="hero-cta">
+        <h1 className="display">Basta uma foto e já está no vídeo.</h1>
+        <div className="hero-cta">
           <a className="btn cta" href={hasTemplates ? "#trends" : "#como"}>
-            {hasTemplates ? "Ver trends" : "Ver como funciona"}
+            {hasTemplates ? "Escolher uma trend" : "Ver como funciona"}
           </a>
-        </p>
+          <span className="small muted">{from}Se falhar, não paga.</span>
+        </div>
+        <ProofTiles />
+        <p className="small muted hero-note">Vídeos feitos na app a partir de uma foto. Gerados por IA.</p>
       </section>
 
-      <FaceSwapEntry packs={packs.data} />
-
-      {templates.data && templates.data.length > 0 && (
-        <div className="chips" role="group" aria-label="Categorias">
-          {categories.map((c) => (
-            <button key={c} type="button" className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
-              {c === "todas" ? "Todas" : categoryLabel(c)}
-            </button>
-          ))}
+      <section className="tools" aria-label="O que pode fazer">
+        <div className="tool-lead">
+          <p className="tool-big">{cheapest ? `Vídeos desde ${formatEur(cheapest.priceCents)}` : "Paga só o vídeo que fizer"}</p>
+          <p>{PAY_ONCE_NOTE}</p>
+          <a className="btn light" href="#pacotes">
+            Ver preços
+          </a>
         </div>
-      )}
+        <div className="tool-list">
+          <a className="tool" href="#trends">
+            <ToolIcon d="M4 5h16v14H4zM10 9l5 3-5 3z" />
+            <strong>Entrar numa trend</strong>
+            <span>A sua foto dentro da cena original</span>
+          </a>
+          <FaceSwapEntry />
+          <Link className="tool" href="/t/cantor-e-o-rato?modo=foto">
+            <ToolIcon d="M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8h.01" />
+            <strong>Dar vida à minha foto</strong>
+            <span>Os gestos da trend, no seu cenário</span>
+          </Link>
+        </div>
+      </section>
+
+      <div className="row-head" id="trends">
+        <h2>Trends</h2>
+        {templates.data && templates.data.length > 0 && (
+          <div className="chips" role="group" aria-label="Categorias">
+            {categories.map((c) => (
+              <button key={c} type="button" className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
+                {c === "todas" ? "Todas" : categoryLabel(c)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {templates.loading && <GridSkeleton />}
       {templates.error != null && !templates.loading && (
@@ -82,8 +106,8 @@ export default function Landing() {
       )}
       {templates.data && templates.data.length > 0 && (
         <>
-          <div className="grid" id="trends">{tall.map((t) => <TemplateCard key={t.id} t={t} />)}</div>
-          {wide.length > 0 && <div className="grid-wide">{wide.map((t) => <TemplateCard key={t.id} t={t} />)}</div>}
+          <div className="grid">{tall.map((t) => <TemplateCard key={t.id} t={t} showBadge={showBadge} />)}</div>
+          {wide.length > 0 && <div className="grid-wide">{wide.map((t) => <TemplateCard key={t.id} t={t} showBadge={showBadge} />)}</div>}
         </>
       )}
 
@@ -116,6 +140,35 @@ export default function Landing() {
         </section>
       )}
 
+      <section className="blk" aria-labelledby="confianca">
+        <h2 id="confianca">Antes de pagar</h2>
+        <dl className="facts">
+          <div>
+            <dt>Se o vídeo falhar, não paga</dt>
+            <dd>As moedas voltam sozinhas à sua conta.</dd>
+          </div>
+          <div>
+            <dt>O preço está à vista</dt>
+            <dd>Em euros, com IVA incluído, antes de gerar.</dd>
+          </div>
+          <div>
+            <dt>As suas fotos são privadas</dt>
+            <dd>
+              Servem só para o seu vídeo e são apagadas ao fim de 30 dias. <Link href="/privacidade">Privacidade</Link>
+            </dd>
+          </div>
+          <div>
+            <dt>Sabe a quem compra</dt>
+            <dd>
+              {site.legalComplete && `${site.legalName}, NIF ${site.legalNif}. `}
+              <a href={site.complaintsUrl} target="_blank" rel="noopener noreferrer">
+                Livro de Reclamações
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
       <section className="blk" aria-labelledby="faq">
         <h2 id="faq">Perguntas frequentes</h2>
         <details>
@@ -140,5 +193,13 @@ export default function Landing() {
         </details>
       </section>
     </div>
+  );
+}
+
+function ToolIcon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
   );
 }

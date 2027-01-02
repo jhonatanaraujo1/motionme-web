@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { useFaceSwapOffer } from "@/components/FaceSwapEntry";
+import { FaceSwapFlow } from "@/components/FaceSwapScreen";
 import { Alert } from "@/components/Fields";
 import { PersonPicker, type SlotView } from "@/components/PersonPicker";
 import { PreviewVideo } from "@/components/PreviewVideo";
@@ -13,10 +15,11 @@ import { createGeneration, createPreview, type CreateGenerationInput, getCoinPac
 import { ApiError, messageFor } from "@/lib/errors";
 import { categoryLabel } from "@/lib/categories";
 import { exampleFor } from "@/lib/examples";
+import { FACE_CHECK_KEY, OWN_VIDEO_KEY } from "@/lib/face-swap";
 import { coinsLabel } from "@/lib/format";
 import { normalIsCheaper, priceParts, priceTag, trendModeCost } from "@/lib/pricing";
 import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type PreparedPhoto } from "@/lib/image";
-import { clearDraft, loadDraft, saveDraft } from "@/lib/photo-store";
+import { clearDraft, clearOwnDraft, loadDraft, loadOwnDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { site } from "@/lib/site";
 import { readSession, REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
@@ -40,6 +43,10 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   // Só para o texto da marca de água ser verdadeiro (ALL/PREVIEW/OFF). Se falhar, não se promete nada sobre a marca.
   const features = useResource((s) => getFeatures(s), []);
   const tpl = templates.data?.find((t) => t.slug === slug) ?? null;
+  // "Usar um vídeo meu": o mesmo passo de /trocar-rosto, aqui dentro. Só existe se o servidor o oferecer.
+  const { offer: ownOffer } = useFaceSwapOffer();
+  const [ownVideo, setOwnVideo] = useState(false);
+  const stepsRef = useRef<HTMLDivElement>(null);
 
   const [photo, setPhoto] = useState<(PreparedPhoto & { url: string }) | null>(null);
   const [reuseAssetId, setReuseAssetId] = useState<string | null>(null);
@@ -99,6 +106,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         if (live) setReuseAssetId(reuse);
         return;
       }
+      if (((await loadOwnDraft(slug)) || readSession(OWN_VIDEO_KEY) === slug) && live) setOwnVideo(true);
       const draft = await loadDraft(slug);
       if (draft && live) {
         if (draft.slots?.length) {
@@ -195,18 +203,34 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     else if (reuseAssetId) setSlots({ [firstPersonId]: { reuse: reuseAssetId } });
   }, [pickOn, firstPersonId, photo, reuseAssetId, slots]);
 
+  function putSlot(personId: string, prepared: PreparedPhoto) {
+    slotsTouched.current = true;
+    setSlots((cur) => {
+      const old = cur[personId];
+      if (old && "photo" in old) URL.revokeObjectURL(old.photo.url);
+      return { ...cur, [personId]: { photo: { ...prepared, url: URL.createObjectURL(prepared.blob) } } };
+    });
+  }
+
+  function openOwnVideo() {
+    setError(null);
+    setOwnVideo(true);
+    writeSession(OWN_VIDEO_KEY, slug);
+  }
+
+  function closeOwnVideo() {
+    setOwnVideo(false);
+    writeSession(OWN_VIDEO_KEY, null);
+    writeSession(FACE_CHECK_KEY, null);
+    void clearOwnDraft();
+  }
+
   async function onSlotFile(personId: string, file: File | undefined) {
     if (!file) return;
     setPhotoError(null);
     setError(null);
     try {
-      const prepared = await preparePhoto(file);
-      slotsTouched.current = true;
-      setSlots((cur) => {
-        const old = cur[personId];
-        if (old && "photo" in old) URL.revokeObjectURL(old.photo.url);
-        return { ...cur, [personId]: { photo: { ...prepared, url: URL.createObjectURL(prepared.blob) } } };
-      });
+      putSlot(personId, await preparePhoto(file));
     } catch (e) {
       setPhotoError(e instanceof PhotoError ? e.message : "Não conseguimos ler esta foto. Use JPEG ou PNG.");
     }
@@ -326,7 +350,9 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
 
   const inFlight = useRef(false);
   function onCta() {
-    if (!hasPhoto || busy || inFlight.current) return; // trava síncrona: o duplo clique não cria 2 jobs / 2 débitos
+    // O preço está sempre à vista; sem foto, o botão abre a escolha da foto em vez de ficar morto.
+    if (!hasPhoto) return stepsRef.current?.querySelector<HTMLInputElement>("input[type=file]:not(:disabled)")?.click();
+    if (busy || inFlight.current) return; // trava síncrona: o duplo clique não cria 2 jobs / 2 débitos
     if (status === "authed" && cost !== null && balance !== null && balance < cost) {
       app.openPurchase({ missing: cost - balance, cost, beforeRedirect: savePhoto });
       return;
@@ -407,7 +433,15 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
     );
   }
 
-  const example = tpl.landscapePreview ? null : exampleFor(tpl.slug);
+  const example = tpl.landscapePreview ? null : exampleFor(tpl.slug, swapOn ? "video" : "photo");
+  const showOwn = ownVideo && ownOffer !== null;
+  const firstFilled = filled[0] ? slots[filled[0].id] : undefined;
+  const chosenPhoto = firstFilled && "photo" in firstFilled ? firstFilled.photo : photo;
+  // O outro modo, numa linha: quem toca em "desde 1,99 €" fica mesmo no que custa 1,99 €.
+  const other: { change: Partial<TrendChoice>; label: string; coins: number | null } = swapOn
+    ? { change: { mode: "photo", quality: normalOn ? "normal" : "max" }, label: "Mais barato: na minha foto", coins: (normalOn ? prices.MOTION_TRANSFER_STD : prices.MOTION_TRANSFER) ?? null }
+    : { change: { mode: "video" }, label: "Entrar na cena original do trend", coins: videoPrice };
+  const [otherPrice] = priceParts(other.coins, packs.data);
   const photoPicked = pickOn ? filled.length > 0 : photo !== null;
   const qualities = [
     ["max", "Máxima qualidade", "1080p. Mais nitidez no rosto e na pele. Recomendado para publicar.", prices.MOTION_TRANSFER ?? null],
@@ -426,7 +460,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
               <Link href="/" className="link-btn">
                 Trocar de trend
               </Link>
-              <p className="small muted">O da direita foi feito na app com uma foto, no modo «{example.mode === "photo" ? "Na minha foto" : "No vídeo do trend"}». Vídeos gerados por IA.</p>
+              <p className="small muted">O da direita foi feito na app com uma foto. Vídeos gerados por IA.</p>
             </div>
           </div>
         ) : (
@@ -455,37 +489,16 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
         </div>
         )}
 
-        <div className="steps">
-          {canVideo && (
-            <section aria-labelledby="passo-modo">
-              <h3 id="passo-modo" className="sr-only">
-                Como quer o vídeo?
-              </h3>
-              <div className="mode-grid two" role="radiogroup" aria-labelledby="passo-modo" onKeyDown={onRadioKeys}>
-                {([
-                  ["video", "No vídeo do trend", "Na cena original", "", videoPrice],
-                  ["photo", "Na minha foto", "No cenário da foto", normalOn ? "Desde " : "", (normalOn ? prices.MOTION_TRANSFER_STD : prices.MOTION_TRANSFER) ?? null],
-                ] as const).map(([id, title, desc, from, coins]) => {
-                  const [main, rest] = priceParts(coins, packs.data);
-                  return (
-                    <button key={id} type="button" role="radio" aria-checked={mode === id} tabIndex={mode === id ? 0 : -1} className={`mode-card${mode === id ? " on" : ""}`} onClick={() => pick({ mode: id })}>
-                      <strong>
-                        {title}
-                        {id === "video" && <span className="small tert hide-m"> · Recomendado</span>}
-                      </strong>
-                      <span className="small">{desc}</span>
-                      {main && (
-                        <span className="mode-price">
-                          {from}
-                          {main} {rest && <span className={`small tert${main.includes("€") ? " hide-m" : ""}`}>{rest}</span>}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+        {showOwn && (
+          <div className="steps-own">
+            <button type="button" className="link-btn" onClick={closeOwnVideo}>
+              ← Voltar à trend
+            </button>
+            <FaceSwapFlow offer={ownOffer} slug={slug} startPhoto={chosenPhoto} onPhotoChange={(p) => (people.length === 1 && firstPersonId ? putSlot(firstPersonId, p) : people.length === 0 && adopt(p))} />
+          </div>
+        )}
+        {!showOwn && (
+        <div className="steps" ref={stepsRef}>
           {!canVideo && (
             <div className="alert warn" role="note">
               <strong>Nesta trend, a sua cara ainda não entra no vídeo.</strong> A troca de pessoa não está disponível aqui: o vídeo sai com <b>a sua foto a fazer os movimentos</b>, no cenário da sua foto, e o vídeo original
@@ -527,13 +540,18 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 )}
               </label>
             )}
-            {pickOn && filled.length === 0 && anyPhoto && <p className="note">Qualquer foto serve, até uma selfie: uma só pessoa, com a cara bem visível.</p>}
+            {pickOn && filled.length === 0 && anyPhoto && <p className="note">Uma selfie chega: uma só pessoa, com a cara bem visível.</p>}
             {pickOn && filled.length === 0 && !anyPhoto && <p className="note">Toque num quadrado para escolher a foto. Rosto de frente, boa luz, só uma pessoa em cada foto, sem óculos de sol nem nada a tapar a cara.</p>}
-            {canVideo && <ModeNote mode={mode} people={people.length} maxOnly={!normalOn} anyPhoto={anyPhoto} />}
+            {canVideo && !(anyPhoto && people.length === 1) && <ModeNote mode={mode} people={people.length} maxOnly={!normalOn} anyPhoto={anyPhoto} />}
             {photoError && (
               <p className="err" role="alert">
                 {photoError}
               </p>
+            )}
+            {ownOffer && mode === "video" && (
+              <button type="button" className="link-btn" disabled={busy} onClick={openOwnVideo}>
+                Usar um vídeo meu em vez deste
+              </button>
             )}
             {!photoPicked && (
               <details className="guide">
@@ -545,10 +563,14 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                   <li>
                     <b>Não serve:</b> grupos, fotos desfocadas ou escuras, rosto de lado ou cortado, filtros pesados.
                   </li>
+                  <li>
+                    JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.
+                  </li>
+                  <li>Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</li>
                 </ul>
               </details>
             )}
-            <p className="note">{photoPicked ? "Toque na foto para a trocar. " : ""}JPEG ou PNG, até {MAX_PHOTO_BYTES / (1024 * 1024)} MB. O vídeo sai na vertical (9:16), pronto para Reels, TikTok e Facebook.{swapOn ? "" : " A foto é cortada ao centro nesse formato, como na pré-visualização."} Reduzimos a foto no seu telemóvel e removemos a localização. A sua foto só serve para gerar este vídeo.</p>
+            {photoPicked && !pickOn && <p className="note">Toque na foto para a trocar.{swapOn ? "" : " É cortada ao centro na vertical, como aqui."}</p>}
           </section>
 
           {qualityOn && (
@@ -582,31 +604,36 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
             </details>
           </section>)}
           {watermark === "ALL" && <p className="note">Os vídeos levam a marca {site.name} no canto. Ao descarregar, o ficheiro mantém a marca.</p>}
-          {error && <Alert kind="err">{error}</Alert>}
-        </div>
-      </div>
-
-      {hasPhoto && (
-        <div className="cta-bar">
-          {status === "authed" && (
-            <div className="row">
-              <span>{balance !== null ? `Saldo: ${coinsLabel(balance)}` : "A carregar saldo…"}</span>
-              <button type="button" className="link-btn" onClick={() => app.openPurchase({ missing: cost !== null && balance !== null ? Math.max(cost - balance, 0) : undefined, cost: cost ?? undefined, beforeRedirect: savePhoto })}>
-                Comprar moedas
-              </button>
-            </div>
-          )}
-          <button type="button" className="btn cta block" disabled={busy} onClick={onCta}>
-            {label}
-          </button>
-          {previewOn && (
-            <button type="button" className="link-btn block-link" disabled={busy} onClick={() => void tryPreview()}>
-              Experimentar grátis · 1 por conta{watermark === "ALL" || watermark === "PREVIEW" ? ` · com marca ${site.name}` : ""}
+          {canVideo && (
+            <button type="button" className="link-btn block-link alt-mode" disabled={busy} onClick={() => pick(other.change)}>
+              {other.label}
+              {otherPrice && <span className="alt-price">{swapOn && normalOn ? "desde " : ""}{otherPrice}</span>}
             </button>
           )}
-          <p className="trust">Se falhar, não paga · IVA incluído · As suas fotos e vídeos são privados.</p>
+          {error && <Alert kind="err">{error}</Alert>}
+          <div className="cta-bar">
+            {status === "authed" && hasPhoto && (
+              <div className="row">
+                <span>{balance !== null ? `Saldo: ${coinsLabel(balance)}` : "A carregar saldo…"}</span>
+                <button type="button" className="link-btn" onClick={() => app.openPurchase({ missing: cost !== null && balance !== null ? Math.max(cost - balance, 0) : undefined, cost: cost ?? undefined, beforeRedirect: savePhoto })}>
+                  Comprar moedas
+                </button>
+              </div>
+            )}
+            <button type="button" className="btn cta block" disabled={busy} onClick={onCta}>
+              {label}
+            </button>
+            {previewOn && (
+              <button type="button" className="link-btn block-link" disabled={busy} onClick={() => void tryPreview()}>
+                Experimentar grátis · 1 por conta{watermark === "ALL" || watermark === "PREVIEW" ? ` · com marca ${site.name}` : ""}
+              </button>
+            )}
+            <p className="trust">Se falhar, não paga · IVA incluído · As suas fotos e vídeos são privados.</p>
+          </div>
         </div>
-      )}
+        )}
+      </div>
+
     </div>
   );
 }
