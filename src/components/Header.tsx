@@ -92,9 +92,9 @@ export function Header() {
               <button type="button" className="btn ghost-tx sm hide-m" onClick={openLogin}>
                 Entrar
               </button>
-              <Link className="btn cta sm" href="/registar">
+              <button type="button" className="btn cta sm" onClick={openLogin}>
                 Criar conta
-              </Link>
+              </button>
             </>
           ) : null}
         </div>

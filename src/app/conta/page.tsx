@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { CodeInput } from "@/components/CodeInput";
 import { Alert, Check, Field, PasswordField } from "@/components/Fields";
 import { LinesSkeleton } from "@/components/Skeletons";
 import { ReferralCard } from "@/components/Referral";
 import { Sheet } from "@/components/Sheet";
 import { useApp } from "@/context/app";
-import { changePassword, deleteAccount, exportData, getConsent, getProfile, setNotifications, updateProfile } from "@/lib/api/endpoints";
+import { changePassword, deleteAccount, exportData, getConsent, getProfile, requestCode, setNotifications, updateProfile } from "@/lib/api/endpoints";
 import type { Profile } from "@/lib/api/types";
 import { fieldMessages, messageFor } from "@/lib/errors";
 import { coinsLabel } from "@/lib/format";
-import { useResource } from "@/lib/use-resource";
+import { CODE_COOLDOWN_S, useCooldown } from "@/lib/use-cooldown";
+import { useResource, type Resource } from "@/lib/use-resource";
 import { maskNif, nifError } from "@/lib/validation/nif";
 import { site } from "@/lib/site";
 import { passwordStrength } from "@/lib/validation/password";
@@ -39,20 +41,25 @@ export default function AccountPage() {
       </div>
     );
   }
+  return <Account />;
+}
+
+function Account() {
+  const profile = useResource(() => getProfile(), []);
+  const hasPassword = profile.data?.hasPassword !== false;
   return (
     <div className="wrap" style={{ maxWidth: 760 }}>
       <h1 className="mt2">A minha conta</h1>
-      <ProfileSection />
-      <PasswordSection />
+      <ProfileSection profile={profile} />
+      {hasPassword ? <PasswordSection /> : <NoPasswordSection />}
       <WalletSection />
       <ReferralCard />
-      <DataSection />
+      <DataSection email={profile.data?.email} hasPassword={hasPassword} />
     </div>
   );
 }
 
-function ProfileSection() {
-  const profile = useResource(() => getProfile(), []);
+function ProfileSection({ profile }: { profile: Resource<Profile> }) {
   return (
     <section className="form-card" aria-labelledby="perfil">
       <h2 id="perfil" style={{ fontSize: 22 }}>
@@ -195,6 +202,23 @@ function PasswordSection() {
   );
 }
 
+/** Conta criada só com o email: entra com um código. A palavra-passe é uma escolha, não uma falta. */
+function NoPasswordSection() {
+  return (
+    <section className="form-card" aria-labelledby="senha">
+      <h2 id="senha" style={{ fontSize: 22 }}>
+        Como entra na conta
+      </h2>
+      <p className="mt">Com um código de 6 dígitos que enviamos para o seu email. Não precisa de palavra-passe.</p>
+      <p className="mt">
+        <Link href="/esqueci-palavra-passe" className="link-btn">
+          Prefiro criar uma palavra-passe
+        </Link>
+      </p>
+    </section>
+  );
+}
+
 function WalletSection() {
   const { balance } = useApp();
   return (
@@ -214,7 +238,7 @@ function WalletSection() {
   );
 }
 
-function DataSection() {
+function DataSection({ email, hasPassword }: { email?: string; hasPassword: boolean }) {
   const { logout, balance, toast } = useApp();
   const router = useRouter();
   const consent = useResource(() => getConsent(), []);
@@ -262,6 +286,7 @@ function DataSection() {
       {deleting && (
         <DeleteSheet
           balance={balance}
+          codeTo={hasPassword ? undefined : email}
           onClose={() => setDeleting(false)}
           onDeleted={async () => {
             await logout();
@@ -274,21 +299,37 @@ function DataSection() {
   );
 }
 
-function DeleteSheet({ balance, onClose, onDeleted }: { balance: number | null; onClose: () => void; onDeleted: () => Promise<void> }) {
+/** `codeTo`: a conta não tem palavra-passe, por isso confirma com um código enviado para este email. */
+function DeleteSheet({ balance, codeTo, onClose, onDeleted }: { balance: number | null; codeTo?: string; onClose: () => void; onDeleted: () => Promise<void> }) {
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [wait, setWait] = useCooldown();
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const ready = ok && (codeTo ? code.length === 6 : password !== "");
+
+  async function sendCode(to: string) {
+    setError(null);
+    try {
+      await requestCode(to);
+      setWait(CODE_COOLDOWN_S);
+    } catch (err) {
+      setError(messageFor(err, "code"));
+    }
+  }
+
   async function confirm() {
-    if (!ok || !password) return;
+    if (!ready) return;
     setBusy(true);
     setError(null);
     try {
-      await deleteAccount(password);
+      await deleteAccount(codeTo ? { code } : { password });
       await onDeleted();
     } catch (err) {
       setError(messageFor(err, "delete"));
+      setCode("");
       setBusy(false);
     }
   }
@@ -298,12 +339,24 @@ function DeleteSheet({ balance, onClose, onDeleted }: { balance: number | null; 
       <Alert kind="warn">
         Esta ação não se pode desfazer. {balance ? <>As {coinsLabel(balance)} que ainda não usou perdem-se.</> : "As moedas por usar perdem-se."} Os seus vídeos e fotos são apagados. Os registos de compras mantêm-se, sem dados que o identifiquem, por obrigação fiscal.
       </Alert>
-      <PasswordField label="Confirme com a sua palavra-passe" value={password} onChange={(v) => { setPassword(v); setError(null); }} autoComplete="current-password" />
+      {codeTo ? (
+        <>
+          <p className="muted">
+            Para confirmar que é você, enviamos um código para <strong className="wrap-any">{codeTo}</strong>.
+          </p>
+          <button type="button" className="btn sec block mt" onClick={() => void sendCode(codeTo)} disabled={wait > 0}>
+            {wait > 0 ? `Código enviado (${wait} s)` : "Enviar código"}
+          </button>
+          <CodeInput value={code} onChange={(v) => { setCode(v); setError(null); }} />
+        </>
+      ) : (
+        <PasswordField label="Confirme com a sua palavra-passe" value={password} onChange={(v) => { setPassword(v); setError(null); }} autoComplete="current-password" />
+      )}
       <Check checked={ok} onChange={setOk}>
         Percebo que perco as moedas por usar e que a conta será apagada.
       </Check>
       {error && <Alert kind="err">{error}</Alert>}
-      <button type="button" className="btn danger block" disabled={!ok || !password || busy} onClick={confirm}>
+      <button type="button" className="btn danger block" disabled={!ready || busy} onClick={confirm}>
         {busy ? "A apagar…" : "Apagar a minha conta"}
       </button>
       <button type="button" className="btn ghost block mt" onClick={onClose}>

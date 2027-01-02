@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Criar conta",
-  description: `Crie a sua conta ${site.name} para gerar vídeos a partir de uma foto.`,
+  title: "Entrar ou criar conta",
+  description: `Entre no ${site.name} só com o seu email, sem palavra-passe, para gerar vídeos a partir de uma foto.`,
 };
 
 export default function Layout({ children }: { children: ReactNode }) {

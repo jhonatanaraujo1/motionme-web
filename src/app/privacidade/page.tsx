@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Política de Privacidade" };
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Política de Privacidade" updated="28 de dezembro de 2026">
+    <LegalLayout title="Política de Privacidade" updated="2 de janeiro de 2027">
       <h2>1. Responsável pelo tratamento</h2>
       <p>
         {site.legalName}, NIF {site.legalNif}, {site.legalAddress}. Contacto para questões de privacidade: {site.contactEmail}.
@@ -16,7 +16,7 @@ export default function Privacy() {
       <h2>2. Dados que tratamos, para quê e com que base</h2>
       <ul>
         <li>
-          <strong>Conta:</strong> nome, email, palavra-passe (guardada cifrada, nunca em claro), telemóvel e NIF (opcionais). Para criar e gerir a conta, confirmar o email e emitir faturas. Base: execução do contrato e obrigação legal.
+          <strong>Conta:</strong> email. Nome, telemóvel, NIF e palavra-passe (guardada cifrada, nunca em claro) só se os quiser indicar. Para criar e gerir a conta, enviar-lhe os códigos para entrar e emitir faturas. Base: execução do contrato e obrigação legal.
         </li>
         <li>
           <strong>Fotografias e vídeos que envia:</strong> só para gerar o vídeo que pediu. Uma fotografia de rosto pode revelar dados biométricos; tratamo-la com o seu consentimento expresso, que pode retirar. Removemos a localização e os metadados (EXIF) da fotografia ao recebê-la.
@@ -29,6 +29,9 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Segurança e prevenção de abuso:</strong> endereço IP, tentativas de início de sessão e registos técnicos, para proteger as contas e o serviço. Base: interesse legítimo.
+        </li>
+        <li>
+          <strong>Passos no site:</strong> contamos quantas vezes por dia cada passo é usado (abrir a página, escolher a foto, pagar) e a partir de que trend e anúncio. São só totais: não dizem quem foi e não usam cookies. Base: interesse legítimo em melhorar o site.
         </li>
         <li>
           <strong>Origem do registo:</strong> só se aceitar a medição, a etiqueta do link por onde chegou (rede, campanha e vídeo), para saber que publicações trazem clientes. Base: consentimento, que pode retirar em Cookies; para apagar a etiqueta já guardada na conta, escreva para {site.contactEmail}.
@@ -54,7 +57,7 @@ export default function Privacy() {
           <strong>Meta e Google:</strong> só se aceitar os cookies de publicidade, recebem as visitas às páginas de venda, a criação de conta e o valor das compras. Base: consentimento, que pode retirar em Cookies.
         </li>
         <li>
-          <strong>Resend:</strong> envio dos emails do serviço (confirmação de conta, recuperação de palavra-passe, confirmação de compra).
+          <strong>Resend:</strong> envio dos emails do serviço (códigos para entrar, recuperação de palavra-passe, confirmação de compra).
         </li>
         <li>
           <strong>Alojamento:</strong> Railway (servidor e base de dados), Vercel (site) e o serviço de armazenamento de ficheiros que usamos para as fotografias e vídeos.
@@ -67,6 +70,7 @@ export default function Privacy() {
         <li>Fotografias e vídeos de referência que envia: eliminados do nosso armazenamento ao fim de 30 dias.</li>
         <li>Vídeos gerados: 90 dias, até à data indicada em cada vídeo na biblioteca. Depois são eliminados.</li>
         <li>Impressão do endereço IP de um registo por convite: enquanto a conta existir. É apagada com a conta.</li>
+        <li>Códigos para entrar: valem 15 minutos e são apagados ao fim de um dia. Não guardamos o código nem o email em claro junto dele.</li>
         <li>Conta: enquanto existir. Ao apagá-la, removemos os seus dados e ficheiros.</li>
         <li>Registos de compras e de movimentos de moedas: conservados pelo prazo fiscal e contabilístico legal, sem dados que o identifiquem depois de apagar a conta.</li>
         <li>O fornecedor de IA pode manter temporariamente os ficheiros no seu sistema, por um prazo curto, para entregar o resultado.</li>
@@ -83,7 +87,7 @@ export default function Privacy() {
       <p>Ligações cifradas, palavras-passe com hash seguro, ficheiros em armazenamento privado com ligações temporárias, limites contra abuso e acesso restrito aos dados. Nenhum sistema é infalível; se houver uma violação que o afete, avisamo-lo nos prazos legais.</p>
 
       <h2>7. Menores</h2>
-      <p>O serviço destina-se a maiores de 18 anos. Não devem ser enviadas fotografias de menores.</p>
+      <p>Só maiores de 18 anos podem enviar fotografias e vídeos, e só de pessoas com 18 anos ou mais. Não podem ser enviadas imagens de menores.</p>
 
       <h2>8. Cookies</h2>
       <p>

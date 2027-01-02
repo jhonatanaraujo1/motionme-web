@@ -15,7 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-export type ErrorContext = "login" | "register" | "password" | "delete" | "upload" | "video" | "generate" | "checkout" | "generic";
+export type ErrorContext = "login" | "code" | "password" | "delete" | "upload" | "video" | "generate" | "checkout" | "generic";
 
 const FIELD_MESSAGES: Record<string, string> = {
   email: "Indique um email válido.",
@@ -26,8 +26,6 @@ const FIELD_MESSAGES: Record<string, string> = {
   phone: "Telemóvel inválido.",
   nif: "NIF inválido.",
   code: "O código tem 6 dígitos.",
-  acceptTerms: "Tem de aceitar os Termos e a Política de Privacidade.",
-  adultDeclared: "Tem de declarar que tem 18 anos ou mais.",
   packageCode: "Escolha um pacote.",
   token: "Link inválido.",
   referralCode: "Este código de convite não é válido. Corrija-o ou deixe o campo vazio.",
@@ -63,10 +61,12 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
       : "O serviço está temporariamente indisponível. Tente dentro de instantes.";
   }
   if (code === "EXTERNAL_SERVICE_ERROR") return "O pagamento está indisponível neste momento. Não foi cobrado nada. Tente dentro de instantes.";
-  if (code === "EMAIL_NOT_VERIFIED") return "Confirme primeiro o seu email. Pode pedir um novo link.";
+  if (code === "EMAIL_NOT_VERIFIED") return "O seu email ainda não está confirmado. Entre com um código por email.";
   if (code === "TOO_MANY_REQUESTS" || status === 429) {
     return ctx === "login"
       ? "Demasiadas tentativas. Por segurança, aguarde 15 minutos e tente de novo."
+      : ctx === "code"
+      ? "Pediu ou tentou demasiados códigos. Por segurança, espere um pouco e tente de novo."
       : "Demasiados pedidos. Aguarde um momento e tente de novo.";
   }
   if (code === "INSUFFICIENT_COINS" || status === 402) return "Não tem moedas suficientes para este vídeo.";
@@ -95,6 +95,7 @@ export function messageFor(err: unknown, ctx: ErrorContext = "generic"): string 
 
   // Códigos estáveis do backend primeiro; o texto (detail) fica só como último recurso.
   const byCode: Record<string, string> = {
+    INVALID_LOGIN_CODE: "O código não está certo ou já expirou. Veja o email mais recente ou peça outro.",
     INVALID_RESET_CODE: "Código inválido ou expirado. Peça um novo código.",
     INVALID_TOKEN: "Este link é inválido ou já expirou. Peça um novo.",
     PASSWORD_TOO_LONG: "A palavra-passe é demasiado longa (máximo 72 caracteres).",

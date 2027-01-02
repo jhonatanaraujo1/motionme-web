@@ -65,7 +65,7 @@ describe("histórico e erros", () => {
   it("um código errado diz o que fazer, no próprio campo", () => {
     const err = new ApiError(400, "INVALID_REFERRAL_CODE", "Unknown referral code");
     expect(fieldMessages(err).referralCode).toContain("deixe o campo vazio");
-    expect(messageFor(err, "register")).toContain("código de convite");
+    expect(messageFor(err, "code")).toContain("código de convite");
     expect(messageFor(new ApiError(400, "REFERRAL_NOT_AVAILABLE"))).toContain("não está disponível");
   });
 });

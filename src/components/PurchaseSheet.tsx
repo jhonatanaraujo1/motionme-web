@@ -11,6 +11,7 @@ import { formatEur } from "@/lib/format";
 import { initialPack, missingFor, onlyThisVideoText, packsForVideo, packTexts, packVideoCostOf, PAY_ONCE_NOTE, type PurchaseNeed, singleVideoOf, splitPacks } from "@/lib/pricing";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { isStripeCheckoutUrl } from "@/lib/safe-redirect";
+import { countStep } from "@/lib/steps";
 import { nowMs, writeSession } from "@/lib/storage";
 
 /** `cost` = vídeo que o utilizador está a tentar gerar; `missing` = moedas em falta para ele. */
@@ -33,6 +34,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => countStep("PACKS"), []);
   useEffect(() => {
     let live = true;
     // Os preços dos vídeos dizem que pacote é "um só vídeo". Se falharem, mostram-se os pacotes em moedas: a compra não para.
@@ -64,6 +66,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       writeSession(BALANCE_BEFORE_KEY, String(balance ?? 0));
       writeSession(PURCHASE_AT_KEY, nowMs());
       startCheckout(chosen.code, chosen.priceCents, chosen.currency);
+      countStep("CHECKOUT");
       await options.beforeRedirect?.();
       window.location.assign(url);
     } catch (err) {
@@ -73,7 +76,7 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
   }
 
   return (
-    <Sheet title={options.missing && options.missing > 0 ? "Falta saldo para este vídeo" : "Comprar"} onClose={onClose}>
+    <Sheet title={options.missing && options.missing > 0 ? (balance ? "Falta saldo para este vídeo" : "Falta só pagar") : "Comprar"} onClose={onClose}>
       <p className="muted small">Preços finais, em euros, com IVA incluído. {PAY_ONCE_NOTE}</p>
 
       {!packs && !loadError && (
@@ -92,13 +95,16 @@ export function PurchaseSheet({ options, balance, onClose }: { options: Purchase
       </p>
       <p className="small tert">Multibanco: a referência é gerada e as moedas só chegam quando o pagamento for confirmado.</p>
 
-      <p className="small tert" id="waiver">
-        Ao carregar em «Pagar», pede as moedas de imediato e perde o direito de livre resolução de 14 dias.
-      </p>
-      {error && <Alert kind="err">{error}</Alert>}
-      <button type="button" className="btn cta block mt" disabled={!chosen || busy} onClick={pay} aria-describedby="methods waiver">
-        {busy ? "A processar…" : chosen ? `Pagar ${formatEur(chosen.priceCents)}` : "Pagar"}
-      </button>
+      {/* Sempre à vista, mesmo nos ecrãs baixos do Instagram e do TikTok. A frase da renúncia não pode sair daqui: é ela que dá o «true» do pagamento. */}
+      <div className="pay-bar">
+        {error && <Alert kind="err">{error}</Alert>}
+        <p className="small tert" id="waiver">
+          Ao carregar em «Pagar», pede as moedas de imediato e perde o direito de livre resolução de 14 dias.
+        </p>
+        <button type="button" className="btn cta block" disabled={!chosen || busy} onClick={pay} aria-describedby="methods waiver">
+          {busy ? "A processar…" : chosen ? `Pagar ${formatEur(chosen.priceCents)}` : "Pagar"}
+        </button>
+      </div>
     </Sheet>
   );
 }

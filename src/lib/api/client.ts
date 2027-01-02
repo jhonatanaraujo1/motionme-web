@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/errors";
+import type { SignupOrigin } from "@/lib/origin";
 
 /**
  * Cliente da API (browser). O access JWT (15 min) vive SÓ em memória deste módulo. O refresh token está num cookie
@@ -68,6 +69,14 @@ export async function loginRequest(email: string, password: string): Promise<voi
   const res = await rawFetch("/api/auth/login", { method: "POST", body: JSON.stringify({ email, password }), headers: { "Content-Type": "application/json" } });
   const data = (await parseOrThrow<{ accessToken: string; expiresInSeconds: number }>(res));
   setSession(data.accessToken, data.expiresInSeconds);
+}
+
+/** Entra com o código que foi por email e cria a conta se ainda não existir (`created`). */
+export async function codeLoginRequest(p: { email: string; code: string; origin?: SignupOrigin; referralCode?: string }): Promise<{ created: boolean }> {
+  const res = await rawFetch("/api/auth/code", { method: "POST", body: JSON.stringify(p), headers: { "Content-Type": "application/json" } });
+  const data = await parseOrThrow<{ accessToken: string; expiresInSeconds: number; created?: boolean }>(res);
+  setSession(data.accessToken, data.expiresInSeconds);
+  return { created: data.created === true };
 }
 
 export async function logoutRequest(): Promise<void> {

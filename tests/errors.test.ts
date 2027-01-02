@@ -8,7 +8,7 @@ describe("mapeamento de erros da API para pt-PT", () => {
   it("mapeia os códigos principais", () => {
     expect(messageFor(e(402, "INSUFFICIENT_COINS"))).toMatch(/moedas suficientes/);
     expect(messageFor(e(403, "CONSENT_REQUIRED"))).toMatch(/consentimento/);
-    expect(messageFor(e(403, "EMAIL_NOT_VERIFIED"))).toMatch(/Confirme primeiro o seu email/);
+    expect(messageFor(e(403, "EMAIL_NOT_VERIFIED"))).toMatch(/código por email/);
     expect(messageFor(e(413, "PAYLOAD_TOO_LARGE"))).toMatch(/mais leve/);
     expect(messageFor(e(409, "IDEMPOTENCY_CONFLICT"))).toMatch(/já foi registada/);
   });

@@ -1,6 +1,6 @@
 import { api } from "./client";
 import type {
-  AssetView, CoinPackage, ConsentStatus, ExportView, FaceCheck, FeaturesView, JobType, JobView, LedgerEntry, OwnVideo, PaymentView, PriceLine, Profile, ReferralView, RegisterPayload, TemplateView, UploadTicket,
+  AssetView, CoinPackage, ConsentStatus, ExportView, FaceCheck, FeaturesView, JobType, JobView, LedgerEntry, OwnVideo, PaymentView, PriceLine, Profile, ReferralView, TemplateView, UploadTicket,
 } from "./types";
 
 export const getTemplates = (signal?: AbortSignal) => api<TemplateView[]>("/templates?limit=100", { auth: false, signal });
@@ -11,7 +11,8 @@ export const getPricing = (signal?: AbortSignal) => api<PriceLine[]>("/pricing",
 /** `asMe`: com sessão, o servidor pode mostrar a esta conta um modo que ainda está em teste. */
 export const getFeatures = (signal?: AbortSignal, asMe = false) => api<FeaturesView>("/features", { auth: asMe, signal });
 
-export const register = (p: RegisterPayload) => api<{ message: string; autoVerified?: boolean }>("/auth/register", { method: "POST", json: p, auth: false });
+/** Código de 6 dígitos para entrar ou criar conta. A resposta é igual exista a conta ou não. */
+export const requestCode = (email: string, referralCode?: string) => api<{ message: string }>("/auth/code", { method: "POST", json: { email, referralCode }, auth: false });
 export const resendVerification = (email: string) => api<{ message: string }>("/auth/resend-verification", { method: "POST", json: { email }, auth: false });
 export const verifyEmail = (token: string) => api<void>("/auth/verify-email", { method: "POST", json: { token }, auth: false });
 export const forgotPassword = (email: string) => api<{ message: string }>("/auth/forgot-password", { method: "POST", json: { email }, auth: false });
@@ -36,7 +37,8 @@ export const updateProfile = (p: { fullName: string; phone: string | null; nif: 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   api<void>("/me/password", { method: "POST", json: { currentPassword, newPassword } });
 export const exportData = () => api<Record<string, unknown>>("/me/export");
-export const deleteAccount = (password: string) => api<void>("/me", { method: "DELETE", json: { password } });
+/** Confirma com a palavra-passe ou, em contas que não têm nenhuma, com um código enviado para o email. */
+export const deleteAccount = (proof: { password: string } | { code: string }) => api<void>("/me", { method: "DELETE", json: proof });
 
 export function uploadPhoto(file: Blob, name: string): Promise<AssetView> {
   const form = new FormData();

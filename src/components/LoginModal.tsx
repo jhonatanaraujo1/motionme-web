@@ -2,19 +2,54 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Alert, Field, PasswordField, SpamNotice } from "@/components/Fields";
+import { EmailCode } from "@/components/EmailCode";
+import { Alert, Field, PasswordField } from "@/components/Fields";
+import { InviteNote } from "@/components/Referral";
 import { Sheet } from "@/components/Sheet";
-import { resendVerification } from "@/lib/api/endpoints";
-import { ApiError, messageFor } from "@/lib/errors";
+import { loginRequest } from "@/lib/api/client";
+import { messageFor } from "@/lib/errors";
 import { isEmail } from "@/lib/validation/password";
 
-export function LoginModal({ onClose, onLogin, message }: { onClose: () => void; onLogin: (email: string, password: string) => Promise<void>; message?: string }) {
+/** `message` só vem quando a pessoa está a meio de um vídeo: aí falta mesmo só o email. */
+export function LoginModal({ onClose, onSignedIn, message }: { onClose: () => void; onSignedIn: () => void; message?: string }) {
+  const [withPassword, setWithPassword] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  if (withPassword) {
+    return (
+      <Sheet key="password" title="Entrar com palavra-passe" onClose={onClose}>
+        <PasswordForm onSignedIn={onSignedIn} onClose={onClose} onCode={() => setWithPassword(false)} />
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet key="code" title={sent ? "Escreva o código" : message ? "Falta só o seu email" : "Entrar ou criar conta"} onClose={onClose}>
+      <EmailCode
+        onSignedIn={onSignedIn}
+        onSent={setSent}
+        intro={
+          <>
+            <p className="muted">{message ?? "Enviamos-lhe um código de 6 dígitos. Não precisa de palavra-passe."}</p>
+            <InviteNote />
+          </>
+        }
+        footer={
+          <p className="center small mt2">
+            <button type="button" className="link-btn" onClick={() => setWithPassword(true)}>
+              Entrar com palavra-passe
+            </button>
+          </p>
+        }
+      />
+    </Sheet>
+  );
+}
+
+function PasswordForm({ onSignedIn, onClose, onCode }: { onSignedIn: () => void; onClose: () => void; onCode: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needsVerify, setNeedsVerify] = useState(false);
-  const [resent, setResent] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -25,63 +60,31 @@ export function LoginModal({ onClose, onLogin, message }: { onClose: () => void;
     }
     setBusy(true);
     setError(null);
-    setNeedsVerify(false);
     try {
-      await onLogin(email.trim(), password);
+      await loginRequest(email.trim(), password);
+      onSignedIn();
     } catch (err) {
       setError(messageFor(err, "login"));
-      setNeedsVerify(err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED");
       setBusy(false);
     }
   }
 
-  async function resend() {
-    try {
-      await resendVerification(email.trim());
-      setResent(true);
-    } catch (err) {
-      setError(messageFor(err));
-    }
-  }
-
   return (
-    <Sheet title="Entrar" onClose={onClose}>
-      <div className="tabs" role="presentation">
-        <Link href="/registar" onClick={onClose} className="tab">
-          Criar conta
-        </Link>
-        <span className="tab on" aria-current="page">
-          Entrar
-        </span>
-      </div>
-      <form onSubmit={submit} noValidate>
-        {message && <p className="muted small">{message}</p>}
-        <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" required />
-        <PasswordField label="Palavra-passe" value={password} onChange={setPassword} autoComplete="current-password" />
-        {error && <Alert kind="err">{error}</Alert>}
-        {needsVerify && (
-          <>
-            <SpamNotice />
-            <p className="small">
-              {resent ? (
-                <span role="status">Enviámos um novo link.</span>
-              ) : (
-                <button type="button" className="link-btn" onClick={resend}>
-                  Reenviar email de confirmação
-                </button>
-              )}
-            </p>
-          </>
-        )}
-        <button type="submit" className="btn cta block mt" disabled={busy}>
-          {busy ? "A entrar…" : "Entrar"}
+    <form onSubmit={submit} noValidate>
+      <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" inputMode="email" required />
+      <PasswordField label="Palavra-passe" value={password} onChange={setPassword} autoComplete="current-password" />
+      {error && <Alert kind="err">{error}</Alert>}
+      <button type="submit" className="btn cta block mt" disabled={busy}>
+        {busy ? "A entrar…" : "Entrar"}
+      </button>
+      <div className="code-more">
+        <button type="button" className="link-btn" onClick={onCode}>
+          Receber um código por email
         </button>
-        <p className="center small mt2">
-          <Link href="/esqueci-palavra-passe" className="link-btn" onClick={onClose}>
-            Esqueci a palavra-passe
-          </Link>
-        </p>
-      </form>
-    </Sheet>
+        <Link href="/esqueci-palavra-passe" className="link-btn" onClick={onClose}>
+          Esqueci a palavra-passe
+        </Link>
+      </div>
+    </form>
   );
 }

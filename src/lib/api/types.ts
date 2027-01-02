@@ -1,6 +1,4 @@
 /** Tipos espelham os DTOs do backend (Dtos.kt, JobView, CoinPackage, PaymentView, TemplateView, LedgerEntry). */
-import type { SignupOrigin } from "@/lib/origin";
-
 export interface TemplateView {
   id: string;
   slug: string;
@@ -144,6 +142,8 @@ export interface Profile {
   createdAt: string;
   /** Avisar por email quando um vídeo fica pronto (mensagem de serviço). */
   notifyReady?: boolean;
+  /** false = entra só por código. Ausente (servidor antigo) = tem palavra-passe. */
+  hasPassword?: boolean;
 }
 
 export interface ConsentStatus {
@@ -172,21 +172,6 @@ export interface PaymentView {
   createdAt: string;
   paidAt: string | null;
   withdrawalWaiverAt: string | null;
-}
-
-export interface RegisterPayload {
-  email: string;
-  password: string;
-  fullName: string;
-  phone: string | null;
-  nif: string | null;
-  /** De que rede e vídeo veio (só com consentimento). */
-  origin?: SignupOrigin;
-  acceptTerms: true;
-  adultDeclared: true;
-  marketingOptIn: boolean;
-  /** Código de quem convidou. Só se envia quando existe. */
-  referralCode?: string;
 }
 
 /** Ficheiros prontos a publicar (GET /generations/{id}/export). ready=false enquanto o servidor os gera. */

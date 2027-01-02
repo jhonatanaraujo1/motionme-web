@@ -7,7 +7,7 @@ import { acceptConsent } from "@/lib/api/endpoints";
 import { messageFor } from "@/lib/errors";
 import type { ConsentStatus } from "@/lib/api/types";
 
-/** Consentimento (texto e versão vêm do backend). Obrigatório antes da primeira geração; volta a pedir se a versão mudar. */
+/** Consentimento (texto e versão vêm do backend). É aqui, e só aqui, que se declara a idade e se autoriza o uso da imagem. Obrigatório antes da primeira geração; volta a pedir se a versão mudar. */
 export function ConsentSheet({ consent, onClose, onAccepted }: { consent: ConsentStatus; onClose: () => void; onAccepted: () => void }) {
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function ConsentSheet({ consent, onClose, onAccepted }: { consent: Consen
         Ver a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e os <a href="/termos" target="_blank" rel="noopener">Termos</a>.
       </p>
       <Check checked={checked} onChange={setChecked}>
-        Li e aceito.
+        Li e aceito. Tenho 18 anos ou mais, tenho autorização de quem aparece e autorizo o uso da imagem para fazer o vídeo.
       </Check>
       {error && <Alert kind="err">{error}</Alert>}
       <button type="button" className="btn cta block" disabled={!checked || busy} onClick={accept}>

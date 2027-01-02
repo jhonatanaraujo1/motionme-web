@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ConsentSheet } from "@/components/ConsentSheet";
 import { LoginModal } from "@/components/LoginModal";
 import { PurchaseSheet, type PurchaseOptions } from "@/components/PurchaseSheet";
-import { clearSession, getAccessToken, loginRequest, logoutRequest, msUntilExpiry, onSessionChange, refreshSession } from "@/lib/api/client";
+import { clearSession, getAccessToken, logoutRequest, msUntilExpiry, onSessionChange, refreshSession } from "@/lib/api/client";
 import { getConsent, getWallet } from "@/lib/api/endpoints";
 import type { ConsentStatus } from "@/lib/api/types";
 
@@ -17,12 +17,12 @@ interface AppContextValue {
   pendingPayment: boolean;
   setPendingPayment: (v: boolean) => void;
   refreshBalance: () => Promise<number | null>;
-  /** Abre o login se necessário; resolve true quando há sessão, false se fechar. */
+  /** Abre a janela do email se necessário; resolve true quando há sessão, false se fechar. */
   requireAuth: (message?: string) => Promise<boolean>;
   openLogin: () => void;
   logout: () => Promise<void>;
   openPurchase: (o?: PurchaseOptions) => void;
-  /** Garante consentimento v2: resolve true se já aceite ou aceite agora. */
+  /** Garante o consentimento atual (18 anos, autorização de imagem): resolve true se já aceite ou aceite agora. */
   ensureConsent: () => Promise<boolean>;
   toast: (message: string, kind?: ToastKind) => void;
 }
@@ -111,15 +111,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const doLogin = useCallback(
-    async (email: string, password: string) => {
-      await loginRequest(email, password);
-      setLogin(null);
-      void refreshBalance();
-      settleLogin(true);
-    },
-    [refreshBalance, settleLogin],
-  );
+  const signedIn = useCallback(() => {
+    setLogin(null);
+    void refreshBalance();
+    settleLogin(true);
+  }, [refreshBalance, settleLogin]);
 
   const closeLogin = useCallback(() => {
     setLogin(null);
@@ -168,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      {login && <LoginModal onClose={closeLogin} onLogin={doLogin} message={login.message} />}
+      {login && <LoginModal onClose={closeLogin} onSignedIn={signedIn} message={login.message} />}
       {purchase && <PurchaseSheet options={purchase} balance={balance} onClose={() => setPurchase(null)} />}
       {consent && <ConsentSheet consent={consent} onClose={() => settleConsent(false)} onAccepted={() => settleConsent(true)} />}
       <div className="toast-root" aria-live="polite" role="status">

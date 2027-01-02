@@ -227,7 +227,7 @@ export function FaceSwapFlow({
     if (!video || !photo || !own || !adults) return;
     let ctx: ErrorContext = "video";
     void run(() => ctx, async () => {
-      if (!(await app.requireAuth("Entre ou crie conta para continuar. O vídeo e a foto ficam guardados neste aparelho.")) || !(await app.ensureConsent())) return;
+      if (!(await app.requireAuth("Enviamos-lhe um código de 6 dígitos. O vídeo e a foto ficam guardados neste aparelho.")) || !(await app.ensureConsent())) return;
       if (sentVideo.current?.file !== video.file) {
         setStep("video");
         setProgress(0);

@@ -15,6 +15,10 @@ export function inviteFrom(search: string): string | null {
 
 export const inviteUrl = (origin: string, code: string) => `${origin}/?convite=${encodeURIComponent(code)}`;
 
+/** Quem chega por um convite tem de saber que a outra pessoa ganha com isso. */
+export const inviteText = (o: ReferralOffer) =>
+  `Quem o convidou ganha ${coinsLabel(o.coins)} se fizer uma compra de ${formatEur(o.minPurchaseCents)} ou mais. Não fica a saber quem é nem o que comprou.`;
+
 /** Regras do programa. Uma só lista para o ecrã e para os Termos, com os números que o servidor aplica. */
 export function referralRules(o: ReferralOffer): string[] {
   const coins = coinsLabel(o.coins);

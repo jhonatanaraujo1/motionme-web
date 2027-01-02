@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ClipboardEvent, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { CodeInput } from "@/components/CodeInput";
 import { Alert, Field, PasswordField, SpamNotice } from "@/components/Fields";
 import { useApp } from "@/context/app";
 import { forgotPassword, resetPassword } from "@/lib/api/endpoints";
@@ -60,17 +61,9 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    if (digits) {
-      e.preventDefault();
-      setCode(digits);
-    }
-  };
-
   return (
     <div className="narrow">
-      <h1>Esqueci a palavra-passe</h1>
+      <h1>Nova palavra-passe</h1>
       {step === "email" && (
         <form className="form-card" onSubmit={requestCode} noValidate>
           <p className="muted">Indique o email da conta. Enviamos um código de 6 dígitos.</p>
@@ -85,28 +78,7 @@ export default function ForgotPasswordPage() {
         <form className="form-card" onSubmit={reset} noValidate>
           <Alert kind="info">Se o email tiver conta, enviámos um código de 6 dígitos. O código expira em pouco tempo.</Alert>
           <SpamNotice what="o código" />
-          <label className="lbl" htmlFor="code">
-            Código de 6 dígitos
-          </label>
-          <input
-            id="code"
-            className="field code-input"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            onPaste={onPaste}
-            aria-invalid={fieldErr.code ? true : undefined}
-            aria-describedby={fieldErr.code ? "code-e" : undefined}
-            placeholder="······"
-          />
-          {fieldErr.code && (
-            <p id="code-e" className="err" role="alert">
-              {fieldErr.code}
-            </p>
-          )}
+          <CodeInput value={code} onChange={setCode} error={fieldErr.code} />
           <PasswordField label="Nova palavra-passe" value={password} onChange={setPassword} autoComplete="new-password" meter email={email} error={fieldErr.newPassword} />
           {error && <Alert kind="err">{error}</Alert>}
           <button type="submit" className="btn cta block mt" disabled={busy}>

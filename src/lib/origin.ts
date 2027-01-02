@@ -9,7 +9,7 @@ const TAGS = ["source", "medium", "campaign", "content"] as const;
 export type SignupOrigin = { source: string } & Partial<Record<"medium" | "campaign" | "content", string>>;
 
 /** As mesmas regras do servidor (SignupOrigin.kt): minúsculas, 64 caracteres, sem "@", para nunca apanhar um email posto num link. */
-function clean(raw: string | null): string | undefined {
+export function cleanTag(raw: string | null): string | undefined {
   const value = (raw ?? "").trim().toLowerCase().replace(/\s+/g, "-");
   return /^[a-z0-9][a-z0-9._-]{0,63}$/.test(value) ? value : undefined;
 }
@@ -17,7 +17,7 @@ function clean(raw: string | null): string | undefined {
 /** Origem num endereço `?utm_source=tiktok&utm_content=video1`. Sem rede (`utm_source`) não há origem. */
 export function originFrom(search: string): SignupOrigin | null {
   const params = new URLSearchParams(search);
-  const [source, medium, campaign, content] = TAGS.map((tag) => clean(params.get(`utm_${tag}`)));
+  const [source, medium, campaign, content] = TAGS.map((tag) => cleanTag(params.get(`utm_${tag}`)));
   return source ? { source, medium, campaign, content } : null;
 }
 

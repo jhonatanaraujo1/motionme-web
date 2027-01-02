@@ -22,6 +22,7 @@ import { cropToPortrait, MAX_PHOTO_BYTES, PhotoError, preparePhoto, type Prepare
 import { clearDraft, clearOwnDraft, loadDraft, loadOwnDraft, saveDraft } from "@/lib/photo-store";
 import { onRadioKeys } from "@/lib/radio-keys";
 import { site } from "@/lib/site";
+import { countStep } from "@/lib/steps";
 import { readSession, REUSE_PHOTO_KEY, writeSession } from "@/lib/storage";
 import { choiceFromLink, DEFAULT_CHOICE, readChoice, type TrendChoice, writeChoice } from "@/lib/trend-choice";
 import { useResource } from "@/lib/use-resource";
@@ -86,6 +87,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   }
 
   function adopt(p: PreparedPhoto) {
+    countStep("PHOTO");
     setPhoto({ ...p, url: URL.createObjectURL(p.blob) });
     setReuseAssetId(null);
   }
@@ -204,6 +206,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   }, [pickOn, firstPersonId, photo, reuseAssetId, slots]);
 
   function putSlot(personId: string, prepared: PreparedPhoto) {
+    countStep("PHOTO");
     slotsTouched.current = true;
     setSlots((cur) => {
       const old = cur[personId];
@@ -255,8 +258,9 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   async function generate() {
     if (!tpl || busy) return;
     setError(null);
+    countStep("GENERATE");
     await savePhoto();
-    if (!(await app.requireAuth("Entre ou crie conta para gerar o seu vídeo. A foto e a trend ficam como estão."))) return;
+    if (!(await app.requireAuth("Enviamos-lhe um código de 6 dígitos. A sua foto fica como está."))) return;
 
     // Dados frescos: o login acabou de acontecer e o saldo/preços podem ainda não estar carregados.
     let fresh: Record<string, number> = {};

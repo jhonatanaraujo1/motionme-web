@@ -8,9 +8,17 @@ import { getFeatures, getReferral } from "@/lib/api/endpoints";
 import type { ReferralView } from "@/lib/api/types";
 import { messageFor } from "@/lib/errors";
 import { coinsLabel, formatEur, formatInt } from "@/lib/format";
-import { inviteUrl, referralRules } from "@/lib/referral";
+import { INVITE_KEY, inviteText, inviteUrl, referralRules } from "@/lib/referral";
 import { site } from "@/lib/site";
+import { readSession } from "@/lib/storage";
 import { useResource } from "@/lib/use-resource";
+
+/** Na janela de entrar, só para quem chegou por um convite. */
+export function InviteNote() {
+  const invited = readSession(INVITE_KEY) !== null;
+  const offer = useResource((s) => getFeatures(s), [], invited).data?.referral;
+  return invited && offer ? <p className="small muted mt">{inviteText(offer)}</p> : null;
+}
 
 /** "Indique e ganhe": o link da pessoa, quantos amigos compraram e as regras. */
 export function ReferralScreen() {

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Termos e Condições" };
 
 export default function Terms() {
   return (
-    <LegalLayout title="Termos e Condições" updated="26 de dezembro de 2026">
+    <LegalLayout title="Termos e Condições" updated="2 de janeiro de 2027">
       <h2>1. Quem somos</h2>
       <p>
         O {site.name} é operado por {site.legalName} (NIF {site.legalNif}), com sede em {site.legalAddress}. Contacto: {site.contactEmail}.
@@ -21,8 +21,8 @@ export default function Terms() {
 
       <h2>3. Conta</h2>
       <ul>
-        <li>Para gerar vídeos precisa de uma conta com o email confirmado. Declara ter 18 anos ou mais e que os dados que indica são verdadeiros.</li>
-        <li>É responsável por manter a palavra-passe confidencial e por tudo o que for feito na sua conta. Avise-nos de imediato se suspeitar de uso indevido.</li>
+        <li>Para gerar vídeos precisa de uma conta. Cria-a com o seu email e um código que lhe enviamos. Os dados que indica têm de ser verdadeiros.</li>
+        <li>Guarde só para si os códigos que lhe enviamos e, se tiver uma, a palavra-passe. É responsável por tudo o que for feito na sua conta. Avise-nos de imediato se suspeitar de uso indevido.</li>
         <li>Podemos suspender ou encerrar contas usadas em violação destes termos, mantendo, se for o caso, o direito à devolução das moedas por usar que a lei lhe garanta.</li>
       </ul>
 
@@ -59,10 +59,10 @@ export default function Terms() {
 
       <h2>7. Fotografias e conteúdo</h2>
       <ul>
-        <li>Só pode enviar fotografias suas ou de pessoas que tenham autorizado expressamente, e que tenham 18 anos ou mais. Declara essa autorização no consentimento que dá antes de gerar.</li>
+        <li>Para enviar uma fotografia ou um vídeo tem de ter 18 anos ou mais. As imagens têm de ser suas, ou de pessoas com 18 anos ou mais que o tenham autorizado expressamente. Declara-o no consentimento que dá antes de gerar.</li>
         <li>É proibido usar o serviço para enganar, difamar, burlar, constranger, assediar ou imitar alguém sem autorização, ou para criar conteúdo sexual, violento, que envolva menores ou ilegal.</li>
         <li>Não é permitido enviar fotografias de figuras públicas ou de terceiros sem a sua autorização.</li>
-        <li>Mantém os direitos sobre a sua fotografia. Dá-nos apenas a licença necessária, limitada no tempo, para a tratar e gerar o vídeo que pediu.</li>
+        <li>Mantém os direitos sobre a sua fotografia. Autoriza-nos, sem custos, a usar a sua imagem, e a de quem o autorizou, para criar o vídeo que pediu, guardá-lo na sua biblioteca e mostrá-lo a quem der o link. Essa autorização dura o tempo em que guardamos os ficheiros.</li>
         <li>O vídeo gerado é seu para uso pessoal e para publicar nas suas redes. Não garantimos direitos sobre elementos de terceiros que a trend possa conter (por exemplo, música).</li>
         <li>Podemos recusar, remover ou comunicar às autoridades conteúdo que viole estes termos.</li>
       </ul>

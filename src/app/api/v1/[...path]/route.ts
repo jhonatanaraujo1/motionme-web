@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Proxy genérico para o backend. NÃO é um proxy aberto: só encaminha rotas conhecidas (allowlist abaixo).
- * Login/refresh/logout NÃO passam por aqui (têm rotas próprias que gerem o cookie). O access token vem do
+ * Entrar (com palavra-passe ou código), renovar e sair NÃO passam por aqui (têm rotas próprias que gerem o cookie). O access token vem do
  * browser no cabeçalho Authorization (guardado só em memória) e é reencaminhado tal qual.
  */
 type Method = "GET" | "POST" | "PUT" | "DELETE";
@@ -22,7 +22,9 @@ const RULES: Rule[] = [
   { method: "GET", pattern: /^coin-packages$/, cache: true },
   { method: "GET", pattern: /^pricing$/, cache: true },
   { method: "GET", pattern: /^features$/, cache: true },
-  { method: "POST", pattern: /^auth\/(register|forgot-password|reset-password|resend-verification|verify-email)$/ },
+  { method: "POST", pattern: /^auth\/(code|forgot-password|reset-password|resend-verification|verify-email)$/ },
+  // Contagem anónima dos passos até ao pagamento.
+  { method: "POST", pattern: /^steps$/ },
   { method: "GET", pattern: /^consent$/ },
   { method: "POST", pattern: /^consent$/ },
   { method: "GET", pattern: /^me$/ },
