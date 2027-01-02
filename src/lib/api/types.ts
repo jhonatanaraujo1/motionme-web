@@ -39,6 +39,8 @@ export interface FeaturesView {
   referral?: ReferralOffer | null;
   /** "Trocar o rosto no seu vídeo". Ausente ou null = desligado: nenhum ecrã o mostra. */
   faceSwap?: FaceSwapOffer | null;
+  /** true = nos trends serve qualquer foto: só do rosto (fica o corpo do vídeo) ou de corpo inteiro. A app vê sozinha qual é. */
+  anyTrendPhoto?: boolean;
 }
 
 export interface FaceSwapOffer {

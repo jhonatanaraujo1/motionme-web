@@ -160,6 +160,8 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
   const jobType = pickOn ? "CHARACTER_REPLACE" : swapOn ? "PERSON_SWAP" : qualityOn && quality === "normal" ? "MOTION_TRANSFER_STD" : "MOTION_TRANSFER";
   const videoPrice = trendModeCost(prices, tpl);
   const watermark = features.data?.watermark ?? null;
+  // O servidor vê sozinho se a foto é só do rosto ou de corpo inteiro: aqui não se pede nem se explica nada.
+  const anyPhoto = pickOn && features.data?.anyTrendPhoto === true;
   const withScenery = !swapOn && scenery.trim().length > 0;
   /** O que o backend cobra: na escolha de pessoa depende da trend (duração), no resto só do tipo de vídeo. */
   const chargeOf = (p: Record<string, number>) => (pickOn ? trendModeCost(p, tpl) : costOf(p, jobType, withScenery));
@@ -525,8 +527,9 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
                 )}
               </label>
             )}
-            {pickOn && filled.length === 0 && <p className="note">Toque num quadrado para escolher a foto. Rosto de frente, boa luz, só uma pessoa em cada foto, sem óculos de sol nem nada a tapar a cara.</p>}
-            {canVideo && <ModeNote mode={mode} people={people.length} maxOnly={!normalOn} />}
+            {pickOn && filled.length === 0 && anyPhoto && <p className="note">Qualquer foto serve, até uma selfie: uma só pessoa, com a cara bem visível.</p>}
+            {pickOn && filled.length === 0 && !anyPhoto && <p className="note">Toque num quadrado para escolher a foto. Rosto de frente, boa luz, só uma pessoa em cada foto, sem óculos de sol nem nada a tapar a cara.</p>}
+            {canVideo && <ModeNote mode={mode} people={people.length} maxOnly={!normalOn} anyPhoto={anyPhoto} />}
             {photoError && (
               <p className="err" role="alert">
                 {photoError}
@@ -609,7 +612,7 @@ export default function TrendPage({ params }: { params: Promise<{ slug: string }
 }
 
 /** O que sai de cada modo, dito por inteiro antes de pagar. */
-function ModeNote({ mode, people, maxOnly }: { mode: "photo" | "video"; people: number; maxOnly: boolean }) {
+function ModeNote({ mode, people, maxOnly, anyPhoto }: { mode: "photo" | "video"; people: number; maxOnly: boolean; anyPhoto: boolean }) {
   if (mode === "photo") {
     return (
       <p className="note">
@@ -632,8 +635,8 @@ function ModeNote({ mode, people, maxOnly }: { mode: "photo" | "video"; people: 
         <>
           A pessoa da sua foto entra <b>no vídeo original</b>, no lugar de quem aparece. O cenário e os movimentos ficam iguais; a roupa é a da sua foto.
         </>
-      )}{" "}
-      Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente.
+      )}
+      {!anyPhoto && " Melhor com uma foto de corpo inteiro, de frente e com boa luz. Uma selfie só do rosto pode dar um resultado diferente."}
     </p>
   );
 }
