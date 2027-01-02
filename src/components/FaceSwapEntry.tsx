@@ -29,7 +29,7 @@ export function FaceSwapEntry() {
 
 export function FaceSwapCard() {
   return (
-    <Link className="tool" href="/trocar-rosto">
+    <Link className="tool t-video" href="/trocar-rosto">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
         <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4 20c1-4 4-5 8-5s7 1 8 5M3 8l-1 2 2 1M21 8l1 2-2 1" />
       </svg>

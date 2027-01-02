@@ -61,13 +61,13 @@ export default function Landing() {
           </a>
         </div>
         <div className="tool-list">
-          <a className="tool" href="#trends">
+          <a className="tool t-trend" href="#trends">
             <ToolIcon d="M4 5h16v14H4zM10 9l5 3-5 3z" />
             <strong>Entrar numa trend</strong>
             <span>A sua foto dentro da cena original</span>
           </a>
           <FaceSwapEntry />
-          <Link className="tool" href="/t/cantor-e-o-rato?modo=foto">
+          <Link className="tool t-foto" href="/t/cantor-e-o-rato?modo=foto">
             <ToolIcon d="M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8h.01" />
             <strong>Dar vida à minha foto</strong>
             <span>Os gestos da trend, no seu cenário</span>
